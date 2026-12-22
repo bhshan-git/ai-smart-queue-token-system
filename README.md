@@ -6,6 +6,7 @@ AI predicts the waiting time so people arrive only when their turn is near —
 especially helpful for elderly citizens.
 
 **Live demo:** https://muse.ai/s/smart-queue-demo-exn72r3xawxojy/AATx14QfeWQKC-cwgcsxoGLXKEaS3F1_CSGsKvA-TXk
+**GitHub Pages demo:** https://bhshan-git.github.io/ai-smart-queue-token-system/
 
 ## Problem
 - Long queues at ration shops and government offices waste hours.
@@ -13,23 +14,99 @@ especially helpful for elderly citizens.
 - No information about how long the wait will be.
 
 ## Solution / Features
-- Book a token from home through a web app (choose centre + service).
+- Register / login as citizen or counter admin (JWT authentication).
+- Book a token from home: choose centre + service.
 - AI-predicted waiting time and expected turn time.
-- Live queue board: now-serving token and tokens ahead.
-- Counter (admin) view to call the next token / mark no-show.
-- Token status: waiting → near turn → now serving → served.
+- My Tokens with live status: waiting → near turn → now serving → served.
+- Live Queue Board for all centres (projector-friendly).
+- Counter/Admin panel: call next token, mark served / no-show.
+- ML model (Random Forest) for waiting-time prediction.
+
+## Architecture
+```
+React frontend (Vite, port 5173)
+        |  REST API + JWT
+Node.js + Express backend (port 5000)
+        |
+PostgreSQL database  (or in-memory demo mode if DATABASE_URL is not set)
+
+Python ML module (scikit-learn) — trains the waiting-time prediction model;
+the backend uses the same prediction logic in src/utils/predictWait.js
+```
 
 ## Tech Stack
-React · Node.js · Python (waiting-time prediction) · PostgreSQL · REST API
+React · Vite · Node.js · Express · PostgreSQL · JWT · bcrypt ·
+Python · scikit-learn (Random Forest) · REST API
+
+## Folder Structure
+```
+ai-smart-queue-token-system/
+├── index.html                  # GitHub Pages demo (single file)
+├── frontend/                   # React + Vite web app
+│   └── src/ (App.jsx, api.js, components/)
+├── backend/                    # Node.js + Express REST API
+│   └── src/ (server.js, db.js, routes/, middleware/, utils/)
+├── database/                   # schema.sql + seed.sql (PostgreSQL)
+├── ml/                         # Python waiting-time prediction model
+└── docs/                       # Project report outline + viva questions
+```
+
+## How to Run
+
+### 1. Backend
+```bash
+cd backend
+npm install
+npm start          # http://localhost:5000/api/health
+```
+No database setup is needed for a quick demo: if `DATABASE_URL` is not set,
+the backend runs in **in-memory demo mode** with seeded Satara centres.
+For PostgreSQL, copy `.env.example` to `.env`, set `DATABASE_URL`, then run
+`database/schema.sql` and `database/seed.sql` in your database.
+
+### 2. Frontend
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173
+```
+Register as a citizen to book tokens, or as admin to use the counter panel.
+
+### 3. ML model (optional)
+```bash
+cd ml
+pip install -r requirements.txt
+python train_model.py
+python predict.py --queue-length 12 --counters 2 --avg-service-time 4 --hour 11
+```
+
+### Quick demo only
+Open `index.html` in any browser — a self-contained simulation with sample data.
+
+## API Endpoints
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| GET | /api/health | – | Server status |
+| POST | /api/auth/register | – | Register (citizen/admin) |
+| POST | /api/auth/login | – | Login, returns JWT |
+| GET | /api/centres | – | Centres, services, queue status |
+| POST | /api/tokens | citizen | Book a token |
+| GET | /api/tokens/my | citizen | My tokens with live status |
+| GET | /api/tokens/board | – | Live queue board data |
+| GET | /api/tokens/predict | – | Predicted waiting time |
+| POST | /api/tokens/call-next | admin | Call next token at a centre |
+| POST | /api/tokens/:id/served | admin | Mark token served |
+| POST | /api/tokens/:id/no-show | admin | Mark token no-show |
 
 ## Base Papers
 1. Soman et al., "Mobile-Augmented Smart Queue Management System for Hospitals", IEEE CBMS 2020. DOI: 10.1109/CBMS49503.2020.00086
 2. Limlawan & Anussornnitisarn, "Development of Waiting Time Predictor Based Artificial Neural Network", IOP 2020. DOI: 10.1088/1757-899X/847/1/012026
 3. Loureiro et al., "Predicting Multiple Domain Queue Waiting Time via Machine Learning", Springer LNCS 2023. DOI: 10.1007/978-3-031-36805-9_27
 
-## Run the demo locally
-Open `index.html` in any browser. It is a self-contained simulation
-(sample data) of the token booking and queue board.
+## Documentation
+- [Project report outline](docs/PROJECT_REPORT_OUTLINE.md)
+- [Viva questions & answers](docs/VIVA_QUESTIONS.md)
+- [ML module](ml/README.md)
 
 ---
 Bhushan Mahavir Niprul · Third Year B.Tech, AI & DS · Yashoda Technical Campus, Satara

@@ -1,0 +1,451 @@
+/* styles.css
+   Modern dark dashboard theme with amber accent.
+   Simple plain CSS (no framework) so it is easy to explain in viva. */
+
+:root {
+  --bg: #0f1115;
+  --bg-soft: #161a21;
+  --card: #1b202a;
+  --card-2: #222836;
+  --border: #2c3344;
+  --text: #f3f4f6;
+  --muted: #9aa3b2;
+  --amber: #f5a623;
+  --amber-dark: #d98e0b;
+  --green: #22c55e;
+  --red: #ef4444;
+  --blue: #38bdf8;
+  --radius: 14px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  background:
+    radial-gradient(900px 400px at 80% -10%, rgba(245, 166, 35, 0.14), transparent 60%),
+    var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+a {
+  color: var(--amber);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+/* ---------- Layout ---------- */
+
+.app-shell {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px 16px 48px;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 0 20px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 24px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--amber);
+  color: #111;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.brand h1 {
+  font-size: 19px;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.brand p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.nav-btn {
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 9px 14px;
+  border-radius: 999px;
+  font-size: 14px;
+}
+
+.nav-btn:hover {
+  border-color: var(--amber);
+}
+
+.nav-btn.active {
+  background: var(--amber);
+  color: #111;
+  border-color: var(--amber);
+  font-weight: 700;
+}
+
+.user-chip {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.user-chip strong {
+  color: var(--text);
+}
+
+/* ---------- Cards & forms ---------- */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+}
+
+.card h2,
+.card h3 {
+  margin-top: 0;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 13px;
+}
+
+label {
+  display: block;
+  font-size: 14px;
+  color: var(--muted);
+  margin: 14px 0 6px;
+}
+
+input,
+select {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--text);
+  font-size: 15px;
+}
+
+input:focus,
+select:focus {
+  outline: 2px solid rgba(245, 166, 35, 0.5);
+  border-color: var(--amber);
+}
+
+.btn {
+  display: inline-block;
+  width: 100%;
+  margin-top: 18px;
+  padding: 13px 16px;
+  border: none;
+  border-radius: 10px;
+  background: var(--amber);
+  color: #111;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--amber-dark);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  background: var(--card-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--card-2);
+  border-color: var(--amber);
+}
+
+.btn-green {
+  background: var(--green);
+  color: #08130b;
+}
+
+.btn-red {
+  background: var(--red);
+  color: #fff;
+}
+
+.btn-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn-row .btn {
+  flex: 1;
+  min-width: 140px;
+}
+
+/* ---------- Alerts ---------- */
+
+.alert {
+  padding: 13px 16px;
+  border-radius: 10px;
+  margin: 16px 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.alert-error {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #fecaca;
+}
+
+.alert-success {
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  color: #bbf7d0;
+}
+
+.alert-info {
+  background: rgba(245, 166, 35, 0.1);
+  border: 1px solid rgba(245, 166, 35, 0.4);
+  color: #fde68a;
+}
+
+/* ---------- Token display ---------- */
+
+.token-number {
+  font-size: 52px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--amber);
+  line-height: 1;
+  margin: 8px 0;
+}
+
+.token-number-sm {
+  font-size: 34px;
+}
+
+.status-pill {
+  display: inline-block;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--card-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.status-waiting {
+  color: var(--blue);
+  border-color: rgba(56, 189, 248, 0.5);
+}
+
+.status-near,
+.status-near-turn {
+  color: var(--amber);
+  border-color: rgba(245, 166, 35, 0.6);
+}
+
+.status-serving,
+.status-now-serving {
+  color: #08130b;
+  background: var(--green);
+  border-color: var(--green);
+}
+
+.status-served,
+.status-completed {
+  color: var(--green);
+  border-color: rgba(34, 197, 94, 0.5);
+}
+
+.status-no-show,
+.status-cancelled {
+  color: var(--red);
+  border-color: rgba(239, 68, 68, 0.5);
+}
+
+.stat-row {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.stat {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  min-width: 120px;
+  flex: 1;
+}
+
+.stat .stat-value {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.stat .stat-label {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+/* ---------- Auth page ---------- */
+
+.auth-wrap {
+  max-width: 440px;
+  margin: 32px auto 0;
+}
+
+.auth-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.auth-tabs button {
+  flex: 1;
+  padding: 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.auth-tabs button.active {
+  background: var(--amber);
+  color: #111;
+  border-color: var(--amber);
+}
+
+.hero {
+  text-align: center;
+  margin: 18px 0 8px;
+}
+
+.hero h2 {
+  font-size: 28px;
+  margin: 0 0 8px;
+}
+
+.hero p {
+  color: var(--muted);
+  margin: 0;
+  line-height: 1.6;
+}
+
+/* ---------- Queue board ---------- */
+
+.board-card {
+  text-align: center;
+}
+
+.board-card .centre-name {
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.next-tokens {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.next-token-chip {
+  background: var(--card-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-weight: 700;
+}
+
+.section-title {
+  font-size: 22px;
+  margin: 4px 0 6px;
+}
+
+.footer {
+  margin-top: 40px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+  line-height: 1.7;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 640px) {
+  .token-number {
+    font-size: 42px;
+  }
+
+  .topbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .nav {
+    width: 100%;
+  }
+}
