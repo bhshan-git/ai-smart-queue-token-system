@@ -1,34 +1,562 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8">
+<html lang="en">
+<head>
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI Smart Queue & Token System — Demo</title>
+<title>AI Smart Queue &amp; Token System — Live Demo</title>
+<meta name="description" content="AI Smart Queue and Token System for Ration Shops and Government Offices — book a token from home, AI predicts your waiting time. College project demo.">
 <style>
-body{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;margin:0;padding:24px}
-h1{color:#f59e0b}.card{background:#1e293b;border-radius:12px;padding:20px;margin:16px 0}
-button{background:#f59e0b;border:0;padding:10px 18px;border-radius:8px;font-weight:700;cursor:pointer}
-input,select{padding:10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;margin:4px}
-.big{font-size:56px;font-weight:800;color:#f59e0b}
-</style></head><body>
-<h1>AI Smart Queue & Token System</h1>
-<p>For ration shops and government offices — book a token from home, arrive when your turn is near. <b>DEMO · SAMPLE DATA</b></p>
-<div class="card"><h2>Now Serving</h2><div class="big" id="serving">RS-104</div>
-<p>Tokens ahead in queue: <b id="ahead">6</b> · Avg. service time: 4 min</p></div>
-<div class="card"><h2>Book Token</h2>
-<select id="centre"><option>Ration Shop — Powai Naka</option><option>Ration Shop — Rajwada</option>
-<option>Tehsil Office, Satara</option><option>Maha e-Seva Kendra</option></select>
-<input id="name" placeholder="Your name">
-<button onclick="book()">Book Token</button>
-<div id="ticket"></div></div>
-<div class="card"><h2>Counter</h2><button onclick="next()">Call Next Token</button></div>
+  :root{
+    --bg:#0b1120; --bg2:#0f172a; --card:#16213a; --card2:#1b2947;
+    --line:#26365c; --text:#e8eefc; --muted:#94a7c9; --amber:#f59e0b;
+    --amber2:#fbbf24; --green:#34d399; --red:#f87171; --blue:#38bdf8;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:radial-gradient(1100px 500px at 85% -10%,#2a1e05 0%,transparent 55%),
+               radial-gradient(900px 500px at -10% 0%,#12294d 0%,transparent 55%),
+               linear-gradient(180deg,var(--bg2),var(--bg));
+    color:var(--text); min-height:100vh; padding:0 18px 48px;
+  }
+  .wrap{max-width:1180px;margin:0 auto}
+
+  /* ---------- Header ---------- */
+  header{padding:34px 4px 8px}
+  .eyebrow{letter-spacing:.22em;font-size:12px;font-weight:700;color:var(--amber2);text-transform:uppercase}
+  h1{font-size:clamp(30px,5.4vw,52px);line-height:1.08;margin:10px 0 12px;font-weight:800}
+  h1 .accent{color:var(--amber)}
+  .subtitle{color:var(--muted);font-size:clamp(15px,2.2vw,18px);max-width:760px;line-height:1.55}
+  .badges{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;align-items:center}
+  .badge{display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:999px;
+    font-size:12px;font-weight:800;letter-spacing:.08em}
+  .badge.demo{background:var(--amber);color:#1a1205}
+  .badge.live{background:rgba(52,211,153,.14);color:var(--green);border:1px solid rgba(52,211,153,.45)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 1.6s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(52,211,153,.55)}70%{box-shadow:0 0 0 8px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+  .credit{color:var(--muted);font-size:14px;margin-top:14px}
+  .credit b{color:var(--text)}
+
+  /* ---------- Stat strip ---------- */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:26px 0 6px}
+  .stat{background:linear-gradient(160deg,var(--card2),var(--card));border:1px solid var(--line);
+    border-radius:var(--radius);padding:18px 20px}
+  .stat .num{font-size:clamp(28px,4vw,40px);font-weight:800;color:var(--amber2);line-height:1}
+  .stat .lbl{color:var(--muted);font-size:13px;margin-top:7px;letter-spacing:.04em;text-transform:uppercase;font-weight:600}
+
+  section{margin-top:34px}
+  .sec-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px;margin-bottom:16px}
+  h2{font-size:clamp(21px,3.4vw,28px);font-weight:800}
+  .sec-head p{color:var(--muted);font-size:14px}
+
+  /* ---------- Centre cards ---------- */
+  .centres{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+  .centre{background:linear-gradient(165deg,var(--card2),var(--card));border:1.5px solid var(--line);
+    border-radius:var(--radius);padding:20px;cursor:pointer;transition:transform .15s,border-color .15s;text-align:left;color:var(--text);width:100%}
+  .centre:hover{transform:translateY(-3px);border-color:#3b528a}
+  .centre.selected{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber),0 14px 34px rgba(245,158,11,.14)}
+  .centre .type{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--blue)}
+  .centre h3{font-size:19px;margin:6px 0 14px;line-height:1.3}
+  .centre .serving-lbl{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.1em;font-weight:700}
+  .centre .serving{font-size:46px;font-weight:800;color:var(--amber);line-height:1.05;letter-spacing:.01em}
+  .centre .meta{display:flex;gap:16px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);flex-wrap:wrap}
+  .centre .meta div b{display:block;font-size:19px}
+  .centre .meta div span{color:var(--muted);font-size:12px}
+  .crowd{margin-left:auto;align-self:center;padding:4px 11px;border-radius:999px;font-size:12px;font-weight:800}
+  .crowd.low{background:rgba(52,211,153,.15);color:var(--green)}
+  .crowd.med{background:rgba(251,191,36,.16);color:var(--amber2)}
+  .crowd.high{background:rgba(248,113,113,.16);color:var(--red)}
+
+  /* ---------- Booking + ticket ---------- */
+  .book-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  .panel{background:linear-gradient(165deg,var(--card2),var(--card));border:1px solid var(--line);
+    border-radius:var(--radius);padding:24px}
+  .panel h3{font-size:19px;margin-bottom:4px}
+  .panel .hint{color:var(--muted);font-size:14px;margin-bottom:18px;line-height:1.5}
+  label{display:block;font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin:16px 0 7px}
+  select,input{width:100%;padding:13px 14px;border-radius:11px;border:1.5px solid var(--line);
+    background:#0d1730;color:var(--text);font-size:16px;outline:none}
+  select:focus,input:focus{border-color:var(--amber)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;cursor:pointer;
+    padding:13px 22px;border-radius:11px;font-size:16px;font-weight:800;transition:transform .12s,filter .12s}
+  .btn:hover{filter:brightness(1.08)} .btn:active{transform:scale(.98)}
+  .btn.primary{background:linear-gradient(135deg,var(--amber2),var(--amber));color:#1a1205;width:100%;margin-top:22px}
+  .btn.ghost{background:#0d1730;color:var(--text);border:1.5px solid var(--line)}
+  .btn.danger{background:rgba(248,113,113,.14);color:var(--red);border:1.5px solid rgba(248,113,113,.45)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+
+  .ticket{border:2px dashed rgba(245,158,11,.55);border-radius:var(--radius);padding:24px;
+    background:radial-gradient(420px 200px at 50% -40px,rgba(245,158,11,.18),transparent 70%),#101b33;text-align:center}
+  .ticket.empty{border-color:var(--line);background:#101b33;color:var(--muted)}
+  .ticket .t-lbl{font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+  .ticket .t-num{font-size:clamp(56px,9vw,84px);font-weight:900;color:var(--amber);line-height:1.05;letter-spacing:.01em}
+  .ticket .t-name{font-size:18px;font-weight:700}
+  .ticket .t-centre{color:var(--muted);font-size:14px;margin-top:3px}
+  .t-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:20px}
+  .t-grid div{background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:12px;padding:13px 6px}
+  .t-grid b{display:block;font-size:clamp(18px,3vw,24px);color:var(--amber2)}
+  .t-grid span{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+  .status{display:inline-block;margin-top:18px;padding:8px 20px;border-radius:999px;font-weight:900;letter-spacing:.1em;font-size:14px}
+  .status.waiting{background:rgba(56,189,248,.16);color:var(--blue)}
+  .status.near{background:rgba(251,191,36,.2);color:var(--amber2);animation:pulse 1.6s infinite}
+  .status.serving{background:rgba(52,211,153,.2);color:var(--green)}
+  .status.done{background:rgba(148,167,201,.18);color:var(--muted)}
+  .ai-note{margin-top:14px;color:var(--muted);font-size:13px;line-height:1.55}
+  .ai-note b{color:var(--amber2)}
+
+  /* ---------- Queue board ---------- */
+  .board{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(165deg,var(--card2),var(--card))}
+  table{width:100%;border-collapse:collapse;min-width:640px}
+  th,td{padding:16px 18px;text-align:left;border-bottom:1px solid var(--line);font-size:15px}
+  th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.1em}
+  tr:last-child td{border-bottom:0}
+  td.big-token{font-size:30px;font-weight:900;color:var(--amber)}
+  td .sub{color:var(--muted);font-size:13px}
+  .next-up{color:var(--muted);font-size:14px}
+  .next-up b{color:var(--text)}
+
+  /* ---------- Queue list + admin ---------- */
+  .lower-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}
+  .q-list{list-style:none}
+  .q-list li{display:flex;align-items:center;gap:14px;padding:13px 6px;border-bottom:1px solid var(--line)}
+  .q-list li:last-child{border-bottom:0}
+  .q-token{font-weight:900;color:var(--amber2);font-size:17px;min-width:76px}
+  .q-who{flex:1;min-width:0}
+  .q-who b{display:block;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .q-who span{color:var(--muted);font-size:13px}
+  .q-eta{color:var(--muted);font-size:13.5px;text-align:right;white-space:nowrap}
+  .q-eta b{color:var(--text);font-size:15px}
+  li.you{background:rgba(245,158,11,.09);border-radius:10px;padding-left:12px;padding-right:12px}
+  .you-tag{background:var(--amber);color:#1a1205;font-size:11px;font-weight:900;padding:2px 9px;border-radius:999px;letter-spacing:.06em}
+  .admin-btns{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-top:6px}
+  .admin-btns .btn{width:100%;font-size:15px;padding:13px 10px}
+  .sim-row{display:flex;align-items:center;gap:12px;margin-top:18px;padding-top:18px;border-top:1px solid var(--line);flex-wrap:wrap}
+  .sim-row .lbl{font-weight:700;font-size:15px}
+  .sim-row .count{color:var(--muted);font-size:14px}
+  .progress{flex:1;min-width:110px;height:8px;background:#0d1730;border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+  .progress i{display:block;height:100%;background:linear-gradient(90deg,var(--amber),var(--amber2));width:100%;transition:width 1s linear}
+  .log{margin-top:16px;color:var(--muted);font-size:13.5px;line-height:1.7;max-height:132px;overflow:hidden}
+  .log b{color:var(--amber2)}
+
+  /* ---------- How it works / footer ---------- */
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+  .step{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+  .step .n{width:38px;height:38px;border-radius:50%;background:rgba(245,158,11,.16);color:var(--amber2);
+    display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;margin-bottom:12px}
+  .step h4{font-size:16.5px;margin-bottom:6px}
+  .step p{color:var(--muted);font-size:14px;line-height:1.6}
+  footer{margin-top:44px;padding-top:22px;border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;line-height:1.75}
+  footer b{color:var(--text)}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,90px);background:#1c2b4d;color:var(--text);
+    border:1.5px solid var(--amber);padding:14px 24px;border-radius:999px;font-weight:700;font-size:15px;
+    box-shadow:0 18px 44px rgba(0,0,0,.5);transition:transform .35s;z-index:50;max-width:92vw;text-align:center}
+  .toast.show{transform:translate(-50%,0)}
+
+  @media(max-width:860px){
+    .book-grid,.lower-grid{grid-template-columns:1fr}
+    .stats{grid-template-columns:repeat(2,1fr)}
+  }
+  @media(max-width:480px){
+    body{padding:0 12px 40px}
+    .t-grid{grid-template-columns:repeat(3,1fr);gap:7px}
+    .admin-btns{grid-template-columns:1fr}
+    .centre .serving{font-size:40px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Modern Web Application · Project Demo</div>
+    <h1>AI Smart Queue <span class="accent">&amp; Token System</span></h1>
+    <p class="subtitle">For ration shops and government offices — book a token from home instead of
+      standing in a long line. AI predicts your waiting time, so you arrive only when your turn is near.
+      Especially helpful for elderly citizens.</p>
+    <div class="badges">
+      <span class="badge demo">DEMO · SAMPLE DATA</span>
+      <span class="badge live"><span class="dot"></span> LIVE QUEUE</span>
+    </div>
+    <p class="credit"><b>Bhushan Mahavir Niprul</b> · Third Year B.Tech, AI &amp; DS · Yashoda Technical Campus, Satara</p>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><div class="num" id="stCentres">4</div><div class="lbl">Service Centres</div></div>
+    <div class="stat"><div class="num" id="stWaiting">0</div><div class="lbl">People Waiting</div></div>
+    <div class="stat"><div class="num" id="stServed">0</div><div class="lbl">Served Today</div></div>
+    <div class="stat"><div class="num" id="stAvgWait">–</div><div class="lbl">Avg. Predicted Wait</div></div>
+  </div>
+
+  <!-- Centres -->
+  <section>
+    <div class="sec-head"><h2>Service Centres — Satara</h2><p>Tap a centre to select it for booking &amp; counter controls.</p></div>
+    <div class="centres" id="centreGrid"></div>
+  </section>
+
+  <!-- Booking -->
+  <section>
+    <div class="sec-head"><h2>Book Your Token</h2><p>No line. No waiting at the shop. Just arrive on time.</p></div>
+    <div class="book-grid">
+      <div class="panel">
+        <h3>Citizen — Book Token</h3>
+        <p class="hint">Choose a centre and service, enter your name, and get your token with an AI-predicted waiting time.</p>
+        <label for="fCentre">Service Centre</label>
+        <select id="fCentre"></select>
+        <label for="fName">Your Name</label>
+        <input id="fName" type="text" placeholder="e.g. Ramesh Patil" maxlength="40" autocomplete="name">
+        <label for="fService">Service</label>
+        <select id="fService"></select>
+        <button class="btn primary" id="bookBtn" onclick="bookToken()">🎫 Book Token</button>
+      </div>
+      <div id="ticketBox"></div>
+    </div>
+  </section>
+
+  <!-- Live board -->
+  <section>
+    <div class="sec-head"><h2>Live Queue Board</h2><p>What citizens see on the display screen at every centre.</p></div>
+    <div class="board">
+      <table>
+        <thead><tr><th>Centre</th><th>Now Serving</th><th>Next Up</th><th>In Queue</th><th>Avg. Wait</th></tr></thead>
+        <tbody id="boardBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Queue list + admin -->
+  <section>
+    <div class="lower-grid">
+      <div class="panel">
+        <h3 id="qTitle">Queue</h3>
+        <p class="hint" id="qHint"></p>
+        <ul class="q-list" id="qList"></ul>
+      </div>
+      <div class="panel">
+        <h3>Counter / Admin Controls</h3>
+        <p class="hint">Staff view for <b id="adminCentre" style="color:var(--amber2)"></b>. In the real system this is the counter operator's screen.</p>
+        <div class="admin-btns">
+          <button class="btn primary" style="margin:0" onclick="callNext(selectedId,true)">▶ Call Next Token</button>
+          <button class="btn ghost" onclick="simulateAdvance()">⏩ Simulate Advance (All)</button>
+          <button class="btn ghost" id="pauseBtn" onclick="togglePause()">⏸ Pause Auto-Simulation</button>
+          <button class="btn danger" onclick="resetDemo()">↺ Reset Demo</button>
+        </div>
+        <div class="sim-row">
+          <span class="lbl">Auto-simulation</span>
+          <div class="progress"><i id="simBar"></i></div>
+          <span class="count" id="simCount">next advance in 20s</span>
+        </div>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section>
+    <div class="sec-head"><h2>How It Works</h2></div>
+    <div class="steps">
+      <div class="step"><div class="n">1</div><h4>Book from home</h4>
+        <p>Citizen picks the ration shop or office, selects a service and books a token from the web app — no travel, no line.</p></div>
+      <div class="step"><div class="n">2</div><h4>AI predicts the wait</h4>
+        <p>The model uses live queue length, counter speed and time-of-day patterns to predict waiting time and the expected turn time.</p></div>
+      <div class="step"><div class="n">3</div><h4>Arrive on time</h4>
+        <p>Status updates — Waiting → Near Turn → Now Serving — tell the citizen exactly when to reach the centre.</p></div>
+      <div class="step"><div class="n">4</div><h4>Counter calls tokens</h4>
+        <p>Staff call the next token from the admin screen; the live board at the centre updates for everyone instantly.</p></div>
+    </div>
+  </section>
+
+  <footer>
+    <b>Tech stack:</b> React · Node.js · Python (waiting-time prediction) · PostgreSQL · REST API<br>
+    <b>Base paper:</b> Soman et al., “Mobile-Augmented Smart Queue Management System for Hospitals”, IEEE CBMS 2020 ·
+    Limlawan &amp; Anussornnitisarn, “Development of Waiting Time Predictor Based Artificial Neural Network”, IOP 2020<br>
+    <b>Bhushan Mahavir Niprul</b> · Third Year B.Tech, Department of AI &amp; DS · Yashoda Technical Campus, Satara ·
+    Simulated demo data — not connected to any real ration shop or government office.
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
 <script>
-let serving=104, ahead=6, myToken=null;
-function render(){document.getElementById('serving').textContent='RS-'+serving;
-document.getElementById('ahead').textContent=ahead;
-if(myToken){const left=Math.max(0,myToken-serving);
-document.getElementById('ticket').innerHTML=
-`<p>Your token: <b>RS-${myToken}</b> · Tokens ahead: <b>${left}</b> ·
-AI predicted waiting time: <b>${left*4} min</b> · Status: <b>${left===0?'NOW SERVING':left<=2?'NEAR TURN':'WAITING'}</b></p>`;}}
-function book(){myToken=serving+ahead+1;ahead++;render();}
-function next(){serving++;if(ahead>0)ahead--;render();}
-render();
-</script></body></html>
+"use strict";
+/* ================= Demo state ================= */
+const SERVICES = {
+  ration: ["Monthly Ration Collection","New Ration Card","Name Addition / Correction","Card Renewal","KYC Update"],
+  office: ["Income Certificate","Caste Certificate","Domicile Certificate","Land Record (7/12 Extract)","Affidavit / Attestation"]
+};
+const NAMES = ["Ramesh Patil","Sunita Deshmukh","Vijay Jadhav","Anita Shinde","Suresh Pawar","Priya More",
+  "Amit Kadam","Kavita Bhosale","Nitin Chavan","Deepa Salunkhe","Rajesh Mane","Pooja Gaikwad",
+  "Sachin Thorat","Manisha Kale","Dattatray Shinde","Vaishali Nikam","Prakash Raut","Sneha Jadhav",
+  "Ganesh Pawar","Reshma Shaikh","Yogesh Desai","Shubhangi Patil","Kiran More","Ashwini Kadam"];
+
+let centres, selectedId, myTicket, servedToday, paused, countdown, nameIdx;
+const AUTO_SECONDS = 20;
+
+function seedQueue(prefix, startToken, count, services){
+  const q = [];
+  for(let i=0;i<count;i++){
+    q.push({ token: prefix+"-"+(startToken+i),
+             name: NAMES[nameIdx++ % NAMES.length],
+             service: services[i % services.length] });
+  }
+  return q;
+}
+function initState(){
+  nameIdx = 0; servedToday = 0; myTicket = null; paused = false; countdown = AUTO_SECONDS;
+  centres = [
+    { id:"powai",  type:"Ration Shop",        name:"Ration Shop — Powai Naka",   prefix:"RS", kind:"ration",
+      avgService:4, nowServing:104, queue:seedQueue("RS",105,6,SERVICES.ration) },
+    { id:"rajwada",type:"Ration Shop",        name:"Ration Shop — Rajwada",      prefix:"RW", kind:"ration",
+      avgService:5, nowServing:58,  queue:seedQueue("RW",59,4,SERVICES.ration) },
+    { id:"tehsil", type:"Government Office",  name:"Tehsil Office, Satara",      prefix:"TO", kind:"office",
+      avgService:7, nowServing:212, queue:seedQueue("TO",213,8,SERVICES.office) },
+    { id:"eseva",  type:"Government Office",  name:"Maha e-Seva Kendra",         prefix:"ES", kind:"office",
+      avgService:6, nowServing:147, queue:seedQueue("ES",148,5,SERVICES.office) }
+  ];
+  centres.forEach(c=>{ c.nextToken = c.nowServing + c.queue.length + 1; });
+  selectedId = "powai";
+}
+
+/* ================= Helpers ================= */
+const $ = id => document.getElementById(id);
+const centreById = id => centres.find(c=>c.id===id);
+const esc = s => s.replace(/[&<>"']/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+
+/* AI-style waiting-time prediction: queue length × counter speed,
+   adjusted for peak-hour load. Deterministic so the demo is stable. */
+function predictWaitMin(c, tokensAhead){
+  const hour = new Date().getHours();
+  const peak = (hour>=10 && hour<=13) ? 1.18 : (hour>=16 && hour<=18) ? 1.1 : 1.0;
+  return Math.max(0, Math.round(tokensAhead * c.avgService * peak));
+}
+function fmtTime(d){
+  let h=d.getHours(), m=d.getMinutes(), ap = h>=12 ? "PM":"AM";
+  h = h%12 || 12;
+  return h+":"+String(m).padStart(2,"0")+" "+ap;
+}
+function crowdOf(c){
+  const n=c.queue.length;
+  return n<=4 ? ["low","Low crowd"] : n<=7 ? ["med","Medium crowd"] : ["high","High crowd"];
+}
+let toastTimer;
+function toast(msg){
+  const t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),3400);
+}
+function log(msg){
+  const el=$("log");
+  el.innerHTML = "<div>• "+msg+"</div>" + el.innerHTML;
+}
+
+/* ================= Rendering ================= */
+function renderStats(){
+  const waiting = centres.reduce((s,c)=>s+c.queue.length,0);
+  const waits = centres.map(c=>predictWaitMin(c,c.queue.length));
+  $("stWaiting").textContent = waiting;
+  $("stServed").textContent = servedToday;
+  $("stAvgWait").textContent = Math.round(waits.reduce((a,b)=>a+b,0)/waits.length)+" min";
+}
+function renderCentres(){
+  $("centreGrid").innerHTML = centres.map(c=>{
+    const [cls,lbl]=crowdOf(c);
+    return `<button class="centre ${c.id===selectedId?'selected':''}" onclick="selectCentre('${c.id}')">
+      <div class="type">${c.type}</div>
+      <h3>${c.name}</h3>
+      <div class="serving-lbl">Now Serving</div>
+      <div class="serving">${c.prefix}-${c.nowServing}</div>
+      <div class="meta">
+        <div><b>${c.queue.length}</b><span>in queue</span></div>
+        <div><b>~${predictWaitMin(c,c.queue.length)} min</b><span>avg. wait</span></div>
+        <span class="crowd ${cls}">${lbl}</span>
+      </div>
+    </button>`;
+  }).join("");
+}
+function renderBoard(){
+  $("boardBody").innerHTML = centres.map(c=>{
+    const next = c.queue.slice(0,3).map(q=>"<b>"+q.token+"</b>").join(" · ") || "—";
+    return `<tr>
+      <td><b>${c.name}</b><div class="sub">${c.type}</div></td>
+      <td class="big-token">${c.prefix}-${c.nowServing}</td>
+      <td class="next-up">${next}</td>
+      <td><b>${c.queue.length}</b> people</td>
+      <td>~${predictWaitMin(c,c.queue.length)} min</td>
+    </tr>`;
+  }).join("");
+}
+function renderQueueList(){
+  const c = centreById(selectedId);
+  $("qTitle").textContent = "Queue — " + c.name;
+  $("qHint").textContent = "Now serving " + c.prefix+"-"+c.nowServing +
+    " · average service time " + c.avgService + " min per person.";
+  $("adminCentre").textContent = c.name;
+  if(!c.queue.length){
+    $("qList").innerHTML = '<li><div class="q-who"><b>Queue is empty 🎉</b><span>Book a token to be first.</span></div></li>';
+    return;
+  }
+  $("qList").innerHTML = c.queue.map((q,i)=>{
+    const you = myTicket && myTicket.centreId===c.id && myTicket.token===q.token;
+    return `<li class="${you?'you':''}">
+      <span class="q-token">${q.token}</span>
+      <div class="q-who"><b>${esc(q.name)} ${you?'<span class="you-tag">YOU</span>':''}</b><span>${esc(q.service)}</span></div>
+      <div class="q-eta"><b>~${predictWaitMin(c,i)} min</b><br>${i===0?"next up":i+" ahead"}</div>
+    </li>`;
+  }).join("");
+}
+function ticketStatus(){
+  if(!myTicket) return null;
+  const c = centreById(myTicket.centreId);
+  const idx = c.queue.findIndex(q=>q.token===myTicket.token);
+  if(idx===-1){
+    const num = parseInt(myTicket.token.split("-")[1],10);
+    return num===c.nowServing
+      ? {cls:"serving", label:"● NOW SERVING — PLEASE COME TO THE COUNTER", ahead:0, wait:0}
+      : {cls:"done", label:"✓ SERVED — THANK YOU", ahead:0, wait:0};
+  }
+  const wait = predictWaitMin(c, idx);
+  if(idx<=1) return {cls:"near", label:"⚠ NEAR TURN — PLEASE REACH THE CENTRE", ahead:idx, wait};
+  return {cls:"waiting", label:"● WAITING — RELAX AT HOME", ahead:idx, wait};
+}
+function renderTicket(){
+  const box = $("ticketBox");
+  if(!myTicket){
+    box.innerHTML = `<div class="ticket empty">
+      <div class="t-lbl">Your Token</div>
+      <div class="t-num" style="color:var(--line)">— — —</div>
+      <p style="line-height:1.6">Book a token and your ticket will appear here<br>with AI-predicted waiting time.</p>
+    </div>`;
+    return;
+  }
+  const c = centreById(myTicket.centreId);
+  const st = ticketStatus();
+  const turnAt = new Date(Date.now() + st.wait*60000);
+  box.innerHTML = `<div class="ticket">
+    <div class="t-lbl">Your Token Number</div>
+    <div class="t-num">${myTicket.token}</div>
+    <div class="t-name">${esc(myTicket.name)}</div>
+    <div class="t-centre">${esc(myTicket.service)} · ${c.name}</div>
+    <div class="t-grid">
+      <div><b>${st.ahead}</b><span>Tokens Ahead</span></div>
+      <div><b>~${st.wait} min</b><span>AI Predicted Wait</span></div>
+      <div><b>${st.wait===0?"Now":fmtTime(turnAt)}</b><span>Expected Turn</span></div>
+    </div>
+    <span class="status ${st.cls}">${st.label}</span>
+    <p class="ai-note">🤖 <b>AI prediction</b> based on live queue length, counter speed
+      (${c.avgService} min/person) and time-of-day crowd pattern.</p>
+  </div>`;
+}
+function renderAll(){ renderStats(); renderCentres(); renderBoard(); renderQueueList(); renderTicket(); }
+
+/* ================= Actions ================= */
+function selectCentre(id){
+  selectedId = id;
+  $("fCentre").value = id;
+  fillServices();
+  renderAll();
+}
+function fillServices(){
+  const c = centreById($("fCentre").value || selectedId);
+  $("fService").innerHTML = SERVICES[c.kind].map(s=>`<option>${s}</option>`).join("");
+}
+function bookToken(){
+  const c = centreById($("fCentre").value);
+  const name = $("fName").value.trim() || "Citizen";
+  const service = $("fService").value;
+  const token = c.prefix + "-" + (c.nextToken++);
+  c.queue.push({token, name, service});
+  myTicket = {centreId:c.id, token, name, service};
+  selectedId = c.id;
+  const ahead = c.queue.length - 1;
+  toast("🎫 Token "+token+" booked at "+c.name+" — predicted wait ~"+predictWaitMin(c,ahead)+" min");
+  log("<b>"+token+"</b> booked by "+esc(name)+" at "+c.name);
+  renderAll();
+  $("ticketBox").scrollIntoView({behavior:"smooth", block:"center"});
+}
+function advanceCentre(c){
+  if(!c.queue.length) return null;
+  const called = c.queue.shift();
+  c.nowServing = parseInt(called.token.split("-")[1],10);
+  servedToday++;
+  /* keep the demo alive: a new citizen joins occasionally */
+  if(Math.random() < 0.55){
+    const token = c.prefix + "-" + (c.nextToken++);
+    c.queue.push({token, name:NAMES[nameIdx++ % NAMES.length],
+                  service:SERVICES[c.kind][Math.floor(Math.random()*SERVICES[c.kind].length)]});
+  }
+  return called;
+}
+function checkMyTurn(called, c){
+  if(myTicket && myTicket.centreId===c.id && called && called.token===myTicket.token){
+    toast("🔔 Your token "+myTicket.token+" is NOW SERVING at "+c.name+"!");
+  } else if(myTicket){
+    const st = ticketStatus();
+    if(st && st.cls==="near") toast("⚠ Your turn is near — token "+myTicket.token+", only "+st.ahead+" ahead.");
+  }
+}
+function callNext(id, announce){
+  const c = centreById(id);
+  const called = advanceCentre(c);
+  if(!called){ if(announce) toast("Queue is empty at "+c.name); return; }
+  log("<b>"+called.token+"</b> called at "+c.name+" ("+esc(called.name)+")");
+  if(announce) toast("▶ Now serving "+called.token+" at "+c.name);
+  checkMyTurn(called, c);
+  renderAll();
+}
+function simulateAdvance(){
+  let moved = 0;
+  centres.forEach(c=>{ const called = advanceCentre(c); if(called){ moved++; checkMyTurn(called,c);} });
+  log("Simulation advanced all centres ("+moved+" tokens called)");
+  toast("⏩ Queue advanced at all "+moved+" centres");
+  renderAll();
+}
+function togglePause(){
+  paused = !paused;
+  $("pauseBtn").textContent = paused ? "▶ Resume Auto-Simulation" : "⏸ Pause Auto-Simulation";
+  $("simCount").textContent = paused ? "paused" : "next advance in "+countdown+"s";
+  toast(paused ? "⏸ Auto-simulation paused" : "▶ Auto-simulation resumed");
+}
+function resetDemo(){
+  initState();
+  $("fCentre").value = selectedId;
+  $("fName").value = "";
+  $("pauseBtn").textContent = "⏸ Pause Auto-Simulation";
+  fillServices();
+  $("log").innerHTML = "";
+  log("Demo reset to sample data");
+  toast("↺ Demo reset");
+  renderAll();
+}
+
+/* ================= Auto-simulation ================= */
+setInterval(()=>{
+  if(paused) return;
+  countdown--;
+  if(countdown<=0){
+    countdown = AUTO_SECONDS;
+    const withQueue = centres.filter(c=>c.queue.length);
+    if(withQueue.length){
+      const c = withQueue[Math.floor(Math.random()*withQueue.length)];
+      const called = advanceCentre(c);
+      if(called){
+        log("<b>"+called.token+"</b> called at "+c.name+" (auto)");
+        checkMyTurn(called, c);
+      }
+    }
+    renderAll();
+  }
+  $("simBar").style.width = (countdown/AUTO_SECONDS*100)+"%";
+  $("simCount").textContent = "next advance in "+countdown+"s";
+},1000);
+
+/* ================= Init ================= */
+initState();
+$("fCentre").innerHTML = centres.map(c=>`<option value="${c.id}">${c.name}</option>`).join("");
+$("fCentre").value = selectedId;
+$("fCentre").addEventListener("change", e=>selectCentre(e.target.value));
+$("fName").addEventListener("keydown", e=>{ if(e.key==="Enter") bookToken(); });
+fillServices();
+log("Live queue loaded for 4 Satara centres (sample data)");
+renderAll();
+</script>
+</body>
+</html>
