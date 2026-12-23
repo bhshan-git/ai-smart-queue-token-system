@@ -1,5 +1,7 @@
 // Login.jsx
-// Login + Register form. Role (citizen / admin) can be chosen while registering.
+// Login + Register form. Admin role at registration is demo-mode only;
+// the backend rejects it when a real database is configured (see
+// docs/SECURITY_AUDIT.md).
 // On success we save the JWT + user in localStorage and tell App.jsx via onAuth().
 
 import { useState } from 'react';
@@ -98,6 +100,12 @@ export default function Login({ onAuth }) {
                 <option value="citizen">Citizen</option>
                 <option value="admin">Counter / Admin</option>
               </select>
+              {role === 'admin' && (
+                <p className="muted small">
+                  Admin registration works only in demo mode. In a real
+                  deployment, admin accounts are created by the operator.
+                </p>
+              )}
             </>
           )}
 

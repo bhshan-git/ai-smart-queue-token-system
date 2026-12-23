@@ -6,7 +6,13 @@
  *   Both return { token, user: { id, name, email, role } }
  *
  * Passwords are hashed with bcryptjs (never stored in plain text).
- * The JWT is signed with JWT_SECRET and expires in 7 days.
+ * The JWT is signed with JWT_SECRET (HS256) and expires in 1 day.
+ *
+ * Admin registration: choosing role "admin" at registration is ONLY
+ * honoured in in-memory demo mode (no DATABASE_URL) or when
+ * ALLOW_ADMIN_REGISTRATION=true is set in .env. With a real database
+ * and no flag, every self-registered account is a citizen — admins
+ * must be created by the operator, never self-assigned.
  */
 const express = require('express');
 const bcrypt = require('bcryptjs');
@@ -20,7 +26,7 @@ function signToken(user) {
   return jwt.sign(
     { id: user.id, name: user.name, email: user.email, role: user.role },
     JWT_SECRET,
-    { expiresIn: '7d' }
+    { expiresIn: '1d', algorithm: 'HS256' }
   );
 }
 
@@ -28,16 +34,37 @@ function publicUser(user) {
   return { id: user.id, name: user.name, email: user.email, role: user.role };
 }
 
+// Pre-computed bcrypt hash compared against when the email does not
+// exist, so login timing does not reveal whether an account exists.
+const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', 10);
+
+function adminRegistrationAllowed() {
+  return process.env.ALLOW_ADMIN_REGISTRATION === 'true' || !db.USE_POSTGRES;
+}
+
 router.post('/register', async (req, res, next) => {
   try {
     const { name, email, password } = req.body || {};
-    const role = req.body && req.body.role === 'admin' ? 'admin' : 'citizen';
+    const wantsAdmin = req.body && req.body.role === 'admin';
+    if (wantsAdmin && !adminRegistrationAllowed()) {
+      return res.status(403).json({
+        error: 'Admin accounts cannot be self-registered. Contact the system operator.',
+      });
+    }
+    const role = wantsAdmin ? 'admin' : 'citizen';
 
     if (!name || !email || !password) {
       return res.status(400).json({ error: 'name, email and password are required.' });
     }
-    if (String(password).length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+    if (String(name).trim().length < 2 || String(name).trim().length > 100) {
+      return res.status(400).json({ error: 'Name must be between 2 and 100 characters.' });
+    }
+    // Simple, bounded email shape check (no complex regex -> no ReDoS).
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim()) || String(email).length > 150) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+    if (String(password).length < 8 || String(password).length > 100) {
+      return res.status(400).json({ error: 'Password must be between 8 and 100 characters.' });
     }
 
     const normalizedEmail = String(email).trim().toLowerCase();
@@ -68,11 +95,15 @@ router.post('/login', async (req, res, next) => {
     }
 
     const user = await db.findUserByEmail(String(email).trim().toLowerCase());
+    // Always run a bcrypt comparison (dummy hash if no such user) so
+    // response timing does not reveal whether the email is registered.
+    const matches = await bcrypt.compare(
+      String(password),
+      user ? user.passwordHash : DUMMY_HASH
+    );
     if (!user) {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
-
-    const matches = await bcrypt.compare(String(password), user.passwordHash);
     if (!matches) {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }

@@ -48,6 +48,9 @@ SELECT setval('services_id_seq', (SELECT MAX(id) FROM services));
 --   { "name": "Admin", "email": "admin@smartqueue.local",
 --     "password": "your-strong-password", "role": "admin" }
 --
+-- NOTE: with DATABASE_URL set, admin self-registration is blocked unless
+-- ALLOW_ADMIN_REGISTRATION=true is set in backend/.env. Set it only long
+-- enough to create the first admin, then turn it back off.
 -- (In in-memory demo mode, register the admin again after each restart.)
 -- Do NOT insert a plain-text password into the users table directly.
 -- ---------------------------------------------------------------------

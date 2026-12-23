@@ -103,9 +103,22 @@ Open `index.html` in any browser — a self-contained simulation with sample dat
 2. Limlawan & Anussornnitisarn, "Development of Waiting Time Predictor Based Artificial Neural Network", IOP 2020. DOI: 10.1088/1757-899X/847/1/012026
 3. Loureiro et al., "Predicting Multiple Domain Queue Waiting Time via Machine Learning", Springer LNCS 2023. DOI: 10.1007/978-3-031-36805-9_27
 
+## Security
+
+This project was audited against a 30-category security checklist
+(access control, IDOR, privilege escalation, JWT, CORS, rate
+limiting, injection, XSS, and more) on 23 December 2026. Highlights:
+server-side admin authorization, bcrypt password hashing, parameterized
+SQL queries, CORS origin allowlist, auth rate limiting, security
+headers, and admin self-registration blocked outside demo mode.
+
+Full report, findings, fixes, and production recommendations:
+[docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md)
+
 ## Documentation
 - [Project report outline](docs/PROJECT_REPORT_OUTLINE.md)
 - [Viva questions & answers](docs/VIVA_QUESTIONS.md)
+- [Security audit report](docs/SECURITY_AUDIT.md)
 - [ML module](ml/README.md)
 
 ---

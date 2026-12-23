@@ -24,6 +24,16 @@ const router = express.Router();
 
 /* ----------------------------- helpers ----------------------------- */
 
+// IDs must be positive integers; anything else is a bad request, never
+// passed through to the database layer.
+function parsePositiveInt(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+// Anti-abuse: one citizen cannot flood the queue with tokens.
+const MAX_ACTIVE_TOKENS_PER_USER = 3;
+
 /** Active tokens (waiting or now-serving) at a centre, in booking order. */
 function activeTokensAt(tokens, centreId) {
   return tokens.filter(
@@ -82,9 +92,10 @@ async function describeToken(token, allTokens) {
 // Book a token: POST /api/tokens { centreId, serviceId }
 router.post('/', authMiddleware, async (req, res, next) => {
   try {
-    const { centreId, serviceId } = req.body || {};
+    const centreId = parsePositiveInt(req.body && req.body.centreId);
+    const serviceId = parsePositiveInt(req.body && req.body.serviceId);
     if (!centreId || !serviceId) {
-      return res.status(400).json({ error: 'centreId and serviceId are required.' });
+      return res.status(400).json({ error: 'centreId and serviceId must be positive integers.' });
     }
 
     const centre = await db.getCentreById(centreId);
@@ -93,6 +104,23 @@ router.post('/', authMiddleware, async (req, res, next) => {
     const service = await db.getServiceById(serviceId);
     if (!service || service.centreId !== centre.id) {
       return res.status(404).json({ error: 'Service not found at this centre.' });
+    }
+
+    // Queue-flooding guard: cap active tokens per user, and allow only
+    // one active token for the same centre + service.
+    const myTokens = await db.listTokensByUser(req.user.id);
+    const myActive = myTokens.filter(
+      (t) => t.status === 'waiting' || t.status === 'now-serving'
+    );
+    if (myActive.length >= MAX_ACTIVE_TOKENS_PER_USER) {
+      return res.status(429).json({
+        error: `You already have ${MAX_ACTIVE_TOKENS_PER_USER} active tokens. Please use or finish them first.`,
+      });
+    }
+    if (myActive.some((t) => t.centreId === centre.id && t.serviceId === service.id)) {
+      return res.status(409).json({
+        error: 'You already have an active token for this service at this centre.',
+      });
     }
 
     // Per-centre, per-day sequence starting at 101, e.g. RS-101 / TO-101.
@@ -158,9 +186,10 @@ router.get('/board', async (req, res, next) => {
 // GET /api/tokens/predict?centreId=1&serviceId=1
 router.get('/predict', async (req, res, next) => {
   try {
-    const { centreId, serviceId } = req.query;
+    const centreId = parsePositiveInt(req.query.centreId);
+    const serviceId = parsePositiveInt(req.query.serviceId);
     if (!centreId || !serviceId) {
-      return res.status(400).json({ error: 'centreId and serviceId query parameters are required.' });
+      return res.status(400).json({ error: 'centreId and serviceId must be positive integers.' });
     }
 
     const centre = await db.getCentreById(centreId);
@@ -195,8 +224,8 @@ router.get('/predict', async (req, res, next) => {
 // POST /api/tokens/call-next { centreId } -> { calledToken }
 router.post('/call-next', authMiddleware, requireAdmin, async (req, res, next) => {
   try {
-    const { centreId } = req.body || {};
-    if (!centreId) return res.status(400).json({ error: 'centreId is required.' });
+    const centreId = parsePositiveInt(req.body && req.body.centreId);
+    if (!centreId) return res.status(400).json({ error: 'centreId must be a positive integer.' });
 
     const centre = await db.getCentreById(centreId);
     if (!centre) return res.status(404).json({ error: 'Centre not found.' });
@@ -220,7 +249,9 @@ router.post('/call-next', authMiddleware, requireAdmin, async (req, res, next) =
 // Mark served / no-show: POST /api/tokens/:id/served | /:id/no-show
 async function finishToken(req, res, next, status) {
   try {
-    const token = await db.getTokenById(req.params.id);
+    const tokenId = parsePositiveInt(req.params.id);
+    if (!tokenId) return res.status(400).json({ error: 'Token id must be a positive integer.' });
+    const token = await db.getTokenById(tokenId);
     if (!token) return res.status(404).json({ error: 'Token not found.' });
     if (token.status === 'served' || token.status === 'no-show') {
       return res.status(409).json({ error: `Token is already ${token.status}.` });
