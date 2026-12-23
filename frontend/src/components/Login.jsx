@@ -2,7 +2,8 @@
 // Login + Register form. Admin role at registration is demo-mode only;
 // the backend rejects it when a real database is configured (see
 // docs/SECURITY_AUDIT.md).
-// On success we save the JWT + user in localStorage and tell App.jsx via onAuth().
+// On success the backend sets an HttpOnly session cookie; we save only
+// the user profile locally and tell App.jsx via onAuth().
 
 import { useState } from 'react';
 import { login, register, saveSession } from '../api';
@@ -27,12 +28,12 @@ export default function Login({ onAuth }) {
           ? await register({ name, email, password, role })
           : await login({ email, password });
 
-      // Expected response: { token, user }
-      if (!data || !data.token) {
+      // Expected response: { user } (+ HttpOnly session cookie)
+      if (!data || !data.user) {
         throw new Error('Unexpected response from server. Please try again.');
       }
 
-      saveSession(data.token, data.user || { name, email, role });
+      saveSession(data.user || { name, email, role });
       onAuth(data.user || { name, email, role });
     } catch (err) {
       setError(err.message || 'Something went wrong. Please try again.');

@@ -32,7 +32,11 @@ app.use(cors(corsOptions));
 // Small body limit: this API only accepts tiny JSON payloads.
 app.use(express.json({ limit: '10kb' }));
 // General API rate limit (auth routes get a stricter one below).
-app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, max: 600 }));
+// Limits are env-overridable so automated security tests can use a low
+// threshold; production defaults stay 600 (API) / 30 (auth) per 15 min.
+const apiRateLimitMax = Number(process.env.API_RATE_LIMIT_MAX) || 600;
+const authRateLimitMax = Number(process.env.AUTH_RATE_LIMIT_MAX) || 30;
+app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, max: apiRateLimitMax }));
 
 // Health check — quick way to confirm the API is up.
 app.get('/api/health', (req, res) => {
@@ -43,7 +47,7 @@ app.use(
   '/api/auth',
   rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 30,
+    max: authRateLimitMax,
     message: 'Too many login/register attempts. Please try again in 15 minutes.',
   }),
   authRoutes

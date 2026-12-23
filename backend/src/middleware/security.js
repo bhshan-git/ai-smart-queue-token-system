@@ -33,6 +33,9 @@ const corsOptions = {
   },
   methods: ['GET', 'POST'],
   allowedHeaders: ['Content-Type', 'Authorization'],
+  // Allow the browser to send/receive the HttpOnly auth cookie.
+  // Safe because origin is an explicit allowlist, never '*'.
+  credentials: true,
 };
 
 function securityHeaders(req, res, next) {
@@ -86,4 +89,4 @@ function rateLimit({ windowMs, max, message }) {
   };
 }
 
-module.exports = { corsOptions, securityHeaders, rateLimit };
+module.exports = { corsOptions, securityHeaders, rateLimit, allowedOrigins };

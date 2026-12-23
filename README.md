@@ -105,12 +105,15 @@ Open `index.html` in any browser — a self-contained simulation with sample dat
 
 ## Security
 
-This project was audited against a 30-category security checklist
-(access control, IDOR, privilege escalation, JWT, CORS, rate
+This project was audited in two rounds against a 30-category security
+checklist (access control, IDOR, privilege escalation, JWT, CORS, rate
 limiting, injection, XSS, and more) on 23 December 2026. Highlights:
 server-side admin authorization, bcrypt password hashing, parameterized
 SQL queries, CORS origin allowlist, auth rate limiting, security
-headers, and admin self-registration blocked outside demo mode.
+headers, admin self-registration blocked outside demo mode, HttpOnly
+cookie sessions with server-side logout revocation, updated
+dependencies, and 15 automated security regression tests
+(`cd backend && npm test`).
 
 Full report, findings, fixes, and production recommendations:
 [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md)

@@ -1,8 +1,10 @@
 // api.js
 // Small helper around fetch() for talking to the backend.
 // Backend base URL: http://localhost:5000/api
-// JWT is stored in localStorage under the key "token" and sent as
-// Authorization: Bearer <token> on every request (if present).
+// The JWT session lives in an HttpOnly cookie set by the backend, so
+// page JavaScript can never read it (XSS cannot steal the session).
+// fetch() sends it automatically with credentials: 'include'. Only the
+// non-sensitive user profile is kept in localStorage for display.
 
 const BASE_URL = 'http://localhost:5000/api';
 
@@ -11,21 +13,16 @@ const BASE_URL = 'http://localhost:5000/api';
 export const API_DOWN_MESSAGE =
   'Cannot reach the server. Please make sure the backend is running at http://localhost:5000 and try again.';
 
-function getToken() {
-  return localStorage.getItem('token');
-}
-
 // Core request helper. Throws an Error with a readable message on failure,
 // so components can simply show error.message in the UI.
 async function request(path, options = {}) {
-  const token = getToken();
-
   let response;
   try {
     response = await fetch(`${BASE_URL}${path}`, {
+      // Send/receive the HttpOnly session cookie (cross-origin :5173->:5000).
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.headers || {}),
       },
       ...options,
@@ -55,7 +52,7 @@ async function request(path, options = {}) {
 
 // ---------- Auth ----------
 
-// POST /auth/register { name, email, password, role } -> { token, user }
+// POST /auth/register { name, email, password, role } -> { user } + session cookie
 export function register(payload) {
   return request('/auth/register', {
     method: 'POST',
@@ -63,7 +60,7 @@ export function register(payload) {
   });
 }
 
-// POST /auth/login { email, password } -> { token, user }
+// POST /auth/login { email, password } -> { user } + session cookie
 export function login(payload) {
   return request('/auth/login', {
     method: 'POST',
@@ -121,9 +118,14 @@ export function markNoShow(tokenId) {
 
 // ---------- Session helpers ----------
 
-export function saveSession(token, user) {
-  localStorage.setItem('token', token);
+// Only the display profile is stored locally — never the session token.
+export function saveSession(user) {
   localStorage.setItem('user', JSON.stringify(user));
+}
+
+// POST /auth/logout -> revokes the session server-side and clears the cookie.
+export function logout() {
+  return request('/auth/logout', { method: 'POST' });
 }
 
 export function loadUser() {
@@ -135,11 +137,16 @@ export function loadUser() {
   }
 }
 
-export function clearSession() {
-  localStorage.removeItem('token');
+export async function clearSession() {
+  try {
+    await logout(); // server-side revocation; ignore failures (offline etc.)
+  } catch (err) {
+    // Session cookie may already be gone — local cleanup still happens.
+  }
   localStorage.removeItem('user');
+  localStorage.removeItem('token'); // legacy key from older versions
 }
 
 export function isLoggedIn() {
-  return Boolean(getToken());
+  return Boolean(loadUser());
 }

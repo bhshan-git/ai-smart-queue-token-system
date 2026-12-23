@@ -3,7 +3,11 @@
  *
  *   POST /api/auth/register { name, email, password, role }
  *   POST /api/auth/login    { email, password }
- *   Both return { token, user: { id, name, email, role } }
+ *   POST /api/auth/logout   (auth) revoke session + clear cookie
+ *   GET  /api/auth/me       (auth) current user from session
+ *   Login/register return { user: { id, name, email, role } } and set
+ *   the JWT as an HttpOnly cookie — the token is never exposed to
+ *   browser JavaScript (see middleware/auth.js).
  *
  * Passwords are hashed with bcryptjs (never stored in plain text).
  * The JWT is signed with JWT_SECRET (HS256) and expires in 1 day.
@@ -18,7 +22,14 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../db');
-const { JWT_SECRET } = require('../middleware/auth');
+const crypto = require('crypto');
+const {
+  JWT_SECRET,
+  authMiddleware,
+  setAuthCookie,
+  clearAuthCookie,
+  revokeToken,
+} = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -26,8 +37,16 @@ function signToken(user) {
   return jwt.sign(
     { id: user.id, name: user.name, email: user.email, role: user.role },
     JWT_SECRET,
-    { expiresIn: '1d', algorithm: 'HS256' }
+    // Unique jti per session so logout can revoke exactly this token.
+    { expiresIn: '1d', algorithm: 'HS256', jwtid: crypto.randomUUID() }
   );
+}
+
+// Issue the session: JWT goes in the HttpOnly cookie only, never in
+// the JSON body where page JavaScript could read it.
+function sendSession(res, status, user) {
+  setAuthCookie(res, signToken(user));
+  return res.status(status).json({ user: publicUser(user) });
 }
 
 function publicUser(user) {
@@ -81,7 +100,7 @@ router.post('/register', async (req, res, next) => {
       role,
     });
 
-    return res.status(201).json({ token: signToken(user), user: publicUser(user) });
+    return sendSession(res, 201, user);
   } catch (err) {
     return next(err);
   }
@@ -108,10 +127,23 @@ router.post('/login', async (req, res, next) => {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
-    return res.json({ token: signToken(user), user: publicUser(user) });
+    return sendSession(res, 200, user);
   } catch (err) {
     return next(err);
   }
+});
+
+// Logout: revoke this session's token server-side and clear the cookie,
+// so the old token cannot be replayed even if it was copied.
+router.post('/logout', authMiddleware, (req, res) => {
+  revokeToken(req.auth && req.auth.jti, req.auth && req.auth.exp);
+  clearAuthCookie(res);
+  return res.json({ ok: true });
+});
+
+// Who am I? Lets the frontend validate a restored session on page load.
+router.get('/me', authMiddleware, (req, res) => {
+  return res.json({ user: publicUser(req.user) });
 });
 
 module.exports = router;

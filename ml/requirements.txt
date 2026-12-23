@@ -1,3 +1,5 @@
-scikit-learn
-pandas
-numpy
+# Pinned to compatible major ranges (security audit round 2).
+# Regenerate exact pins with `pip freeze` in the training environment.
+scikit-learn>=1.4,<2
+pandas>=2.2,<3
+numpy>=1.26,<3

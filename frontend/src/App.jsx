@@ -22,8 +22,8 @@ export default function App() {
     setView(loggedInUser?.role === 'admin' ? 'admin' : 'dashboard');
   }
 
-  function handleLogout() {
-    clearSession();
+  async function handleLogout() {
+    await clearSession(); // revokes the session on the server too
     setUser(null);
     setView('login');
   }
