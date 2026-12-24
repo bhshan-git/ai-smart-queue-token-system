@@ -152,23 +152,33 @@ export default function CitizenDashboard() {
     : [];
   const bestTime = forecast?.bestTime || null;
   const currentHour = forecast?.currentHour || null;
+  const isOpenNow = forecast?.isOpenNow;
+  const nextOpening = forecast?.nextOpening || null;
+  const centreHours = forecast?.hours || null;
+  const centreClosedNow = isOpenNow === false;
   // Tallest bar = biggest expected queue (fall back to 1 to avoid /0).
   const maxExpectedQueue = Math.max(
     1,
     ...forecastEntries.map((entry) => Number(entry.expectedQueue) || 0),
   );
   const waitSaved =
-    bestTime && currentHour
+    bestTime && currentHour && !centreClosedNow
       ? Math.round(
           (Number(currentHour.predictedWaitMinutes) || 0) -
             (Number(bestTime.predictedWaitMinutes) || 0),
         )
       : 0;
+  const bestDayPrefix =
+    bestTime?.dayLabel && bestTime.dayLabel !== 'today'
+      ? `${bestTime.dayLabel.charAt(0).toUpperCase()}${bestTime.dayLabel.slice(1)} · `
+      : '';
   const forecastAdvice = !bestTime
     ? ''
-    : waitSaved > 0
-      ? `Visiting around ${bestTime.windowLabel || bestTime.label} could save you about ${formatWait(waitSaved)} compared to going now.`
-      : 'Now is already one of the quietest times today, so it is a good time to visit.';
+    : centreClosedNow
+      ? `The centre is closed right now and opens ${nextOpening?.display || 'at the next opening'}. Book your token now and arrive at the best time above.`
+      : waitSaved > 0
+        ? `Visiting around ${bestTime.windowLabel || bestTime.label} could save you about ${formatWait(waitSaved)} compared to going now.`
+        : 'Now is already one of the quietest times today, so it is a good time to visit.';
 
   return (
     <div>
@@ -338,7 +348,22 @@ export default function CitizenDashboard() {
           </strong>{' '}
           today, hour by hour (8 AM – 8 PM). Plan your visit for a quieter
           time and wait less.
+          {centreHours?.label && (
+            <>
+              {' '}
+              Open {centreHours.label} (IST); grey bars are closed hours.
+            </>
+          )}
         </p>
+
+        {centreClosedNow && forecastEntries.length > 0 && (
+          <div className="alert alert-info">
+            🔒 <strong>Centre Closed</strong> — opens{' '}
+            {nextOpening?.display || 'at the next opening'}
+            {centreHours?.label ? ` · Hours: ${centreHours.label}` : ''}. You
+            can still book a token; it will be for the next opening.
+          </div>
+        )}
 
         {forecastLoading && (
           <p className="muted">Loading crowd forecast...</p>
@@ -376,21 +401,30 @@ export default function CitizenDashboard() {
                     const crowdClass = `crowd-${String(entry.crowdLevel || '')
                       .toLowerCase()
                       .replace(/\s+/g, '-')}`;
-                    const barHeight = Math.max(
-                      8,
-                      Math.round(
-                        ((Number(entry.expectedQueue) || 0) / maxExpectedQueue) *
-                          100,
-                      ),
-                    );
+                    const isClosed =
+                      entry.isOpen === false || entry.crowdLevel === 'Closed';
+                    const barHeight = isClosed
+                      ? 7
+                      : Math.max(
+                          8,
+                          Math.round(
+                            ((Number(entry.expectedQueue) || 0) /
+                              maxExpectedQueue) *
+                              100,
+                          ),
+                        );
                     return (
                       <div
-                        className={`forecast-bar-wrap${isCurrentHour ? ' is-current' : ''}`}
+                        className={`forecast-bar-wrap${isCurrentHour ? ' is-current' : ''}${isClosed ? ' is-closed' : ''}`}
                         key={entry.hour}
-                        title={`${entry.label}: ${entry.crowdLevel} crowd, expected queue ${entry.expectedQueue ?? '-'}, predicted wait ${formatWait(entry.predictedWaitMinutes)}`}
+                        title={
+                          isClosed
+                            ? `${entry.label}: Closed${centreHours?.label ? ` (${centreHours.label})` : ''}`
+                            : `${entry.label}: ${entry.crowdLevel} crowd, expected queue ${entry.expectedQueue ?? '-'}, predicted wait ${formatWait(entry.predictedWaitMinutes)}`
+                        }
                       >
                         <div className="forecast-bar-value">
-                          {entry.expectedQueue ?? '-'}
+                          {isClosed ? 'Closed' : (entry.expectedQueue ?? '-')}
                         </div>
                         <div className="forecast-bar-track">
                           <div
@@ -418,6 +452,9 @@ export default function CitizenDashboard() {
                 <span>
                   <span className="legend-dot crowd-high" /> High (peak)
                 </span>
+                <span>
+                  <span className="legend-dot crowd-closed" /> Closed
+                </span>
                 <span className="muted">Number on each bar = expected queue</span>
               </div>
             </div>
@@ -427,6 +464,7 @@ export default function CitizenDashboard() {
               <div className="best-time-card">
                 <div className="muted small">Best time to visit</div>
                 <div className="best-time-window">
+                  {bestDayPrefix}
                   {bestTime.windowLabel || bestTime.label}
                 </div>
                 <div className="stat-row" style={{ marginTop: 10 }}>
@@ -436,15 +474,24 @@ export default function CitizenDashboard() {
                     </div>
                     <div className="stat-label">Expected wait then</div>
                   </div>
-                  {currentHour && (
+                  {centreClosedNow ? (
                     <div className="stat">
-                      <div className="stat-value">
-                        {formatWait(currentHour.predictedWaitMinutes)}
-                      </div>
+                      <div className="stat-value">Closed</div>
                       <div className="stat-label">
-                        Expected wait now ({currentHour.label})
+                        Opens {nextOpening?.display || 'next opening'}
                       </div>
                     </div>
+                  ) : (
+                    currentHour && (
+                      <div className="stat">
+                        <div className="stat-value">
+                          {formatWait(currentHour.predictedWaitMinutes)}
+                        </div>
+                        <div className="stat-label">
+                          Expected wait now ({currentHour.label})
+                        </div>
+                      </div>
+                    )
                   )}
                 </div>
                 <p className="small" style={{ marginBottom: 0 }}>

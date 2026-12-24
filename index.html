@@ -156,6 +156,16 @@
     border:1px solid var(--line);border-radius:8px 8px 4px 4px;overflow:hidden}
   .fc-bar{width:100%;border-radius:7px 7px 0 0;transition:height .35s ease}
   .fc-bar.low{background:linear-gradient(180deg,#6ee7b7,var(--green))}
+  .fc-bar.closed{background:#3a4356}
+  .fc-col.closed .fc-wait{color:#7c8698;font-size:8.5px;letter-spacing:-.02em}
+  .fc-col.closed .fc-hour{color:#7c8698}
+  .forecast-now .now-chip.closed{background:rgba(148,163,184,.12);border-color:rgba(148,163,184,.55)}
+  .forecast-now .now-chip.closed b{color:#cbd5e1}
+  .closed-notice{display:none;margin:0 0 14px;padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.55;
+    background:rgba(148,163,184,.12);border:1px solid rgba(148,163,184,.55);color:var(--text)}
+  .closed-notice.show{display:block}
+  .centre .hours{margin-top:12px;font-size:12.5px;color:var(--muted);font-weight:600}
+  .centre .hours b.open{color:var(--green)} .centre .hours b.closed{color:#fca5a5}
   .fc-bar.med{background:linear-gradient(180deg,var(--amber2),var(--amber))}
   .fc-bar.high{background:linear-gradient(180deg,#fca5a5,var(--red))}
   .fc-col.current .fc-track{outline:2.5px solid var(--amber2);outline-offset:2px;box-shadow:0 0 0 4px rgba(245,158,11,.16)}
@@ -166,6 +176,7 @@
   .forecast-legend span{display:inline-flex;align-items:center;gap:7px}
   .legend-dot{width:11px;height:11px;border-radius:3px;display:inline-block}
   .legend-dot.low{background:var(--green)} .legend-dot.med{background:var(--amber)} .legend-dot.high{background:var(--red)}
+  .legend-dot.closed{background:#3a4356}
   .best-card{display:flex;flex-direction:column;justify-content:center;border:1.5px solid rgba(52,211,153,.5);
     background:radial-gradient(380px 200px at 50% -50px,rgba(52,211,153,.18),transparent 70%),linear-gradient(165deg,var(--card2),var(--card))}
   .best-card .best-lbl{font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--green)}
@@ -243,6 +254,7 @@
       <div class="panel">
         <h3>Citizen — Book Token</h3>
         <p class="hint">Choose a centre and service, enter your name, and get your token with an AI-predicted waiting time.</p>
+        <div class="closed-notice" id="closedNotice" role="status"></div>
         <label for="fCentre">Service Centre</label>
         <select id="fCentre"></select>
         <label for="fName">Your Name</label>
@@ -272,7 +284,7 @@
     <div class="forecast-grid">
       <div class="panel">
         <h3 id="forecastCentre">Crowd Forecast</h3>
-        <p class="hint">Predicted crowd and waiting time for every hour. Hover or tap a bar for details — red bars are peak hours.</p>
+        <p class="hint">Predicted crowd and waiting time for open hours. Grey bars are closed hours — red bars are peak hours.</p>
         <div class="forecast-now" id="forecastNow"></div>
         <div class="forecast-chart" id="forecastChart" role="img"
              aria-label="Hourly crowd forecast chart from 8 AM to 8 PM"></div>
@@ -280,6 +292,7 @@
           <span><i class="legend-dot low"></i> Low crowd</span>
           <span><i class="legend-dot med"></i> Medium crowd</span>
           <span><i class="legend-dot high"></i> High crowd (peak)</span>
+          <span><i class="legend-dot closed"></i> Closed</span>
         </div>
       </div>
       <div class="panel best-card" id="bestTimeCard"></div>
@@ -386,7 +399,7 @@ const esc = s => s.replace(/[&<>"']/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"
 /* AI-style waiting-time prediction: queue length × counter speed,
    adjusted for peak-hour load. Deterministic so the demo is stable. */
 function predictWaitMin(c, tokensAhead){
-  const hour = new Date().getHours();
+  const hour = istNow().hour;
   const peak = (hour>=10 && hour<=13) ? 1.18 : (hour>=16 && hour<=18) ? 1.1 : 1.0;
   return Math.max(0, Math.round(tokensAhead * c.avgService * peak));
 }
@@ -430,6 +443,9 @@ function renderCentres(){
         <div><b>~${predictWaitMin(c,c.queue.length)} min</b><span>avg. wait</span></div>
         <span class="crowd ${cls}">${lbl}</span>
       </div>
+      <div class="hours">🕐 ${hoursLabel(c)} · ${isOpenNow(c)
+        ? '<b class="open">Open now</b>'
+        : '<b class="closed">Closed</b> — opens '+nextOpening(c).display}</div>
     </button>`;
   }).join("");
 }
@@ -502,17 +518,73 @@ function renderTicket(){
       <div><b>${st.wait===0?"Now":fmtTime(turnAt)}</b><span>Expected Turn</span></div>
     </div>
     <span class="status ${st.cls}">${st.label}</span>
+    ${myTicket.bookedWhileClosed ? `<p class="ai-note">🔒 <b>Centre was closed when you booked.</b>
+      This token is for the next opening (${myTicket.nextOpeningDisplay}).</p>` : ""}
     <p class="ai-note">🤖 <b>AI prediction</b> based on live queue length, counter speed
       (${c.avgService} min/person) and time-of-day crowd pattern.</p>
   </div>`;
 }
+/* ================= Centre timings (IST) =================
+   Monday–Saturday; Sunday closed for all centres.
+   Ration shops 9 AM–1 PM & 4–7 PM · Tehsil Office 10 AM–5 PM ·
+   Maha e-Seva Kendra 9 AM–6 PM. Closed hours never show a queue. */
+const CENTRE_HOURS = {
+  ration: [[9,13],[16,19]],
+  tehsil: [[10,17]],
+  eseva:  [[9,18]]
+};
+const DAY_NAMES = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+function hoursKind(c){ return c.id==="eseva" ? "eseva" : c.id==="tehsil" ? "tehsil" : "ration"; }
+function hoursFor(c){ return CENTRE_HOURS[hoursKind(c)]; }
+function fmtClock(hour){
+  return (hour%12 || 12) + ":00 " + (hour>=12 && hour<24 ? "PM" : "AM");
+}
+function hoursLabel(c){
+  return hoursFor(c).map(([o,cl])=>fmtClock(o)+"–"+fmtClock(cl)).join(" & ") + " (Mon–Sat)";
+}
+/* Current IST wall-clock time, wherever the demo is opened. */
+function istNow(){
+  const parts = new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",
+    year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",
+    hourCycle:"h23",weekday:"short"}).formatToParts(new Date());
+  const get = t => parts.find(x=>x.type===t).value;
+  const y=+get("year"), m=+get("month"), d=+get("day");
+  return { year:y, month:m, day:d, hour:(+get("hour"))%24, minute:+get("minute"),
+           weekday:new Date(Date.UTC(y,m-1,d)).getUTCDay() };
+}
+function isOpenHour(c, weekday, hour){
+  if(weekday===0) return false; /* Sunday closed */
+  return hoursFor(c).some(([o,cl])=>hour>=o && hour<cl);
+}
+function isOpenNow(c, now){
+  now = now || istNow();
+  if(now.weekday===0) return false;
+  const mins = now.hour*60 + now.minute;
+  return hoursFor(c).some(([o,cl])=>mins>=o*60 && mins<cl*60);
+}
+/* Next opening after now (IST), e.g. "today 4:00 PM" / "tomorrow 9:00 AM". */
+function nextOpening(c, now){
+  now = now || istNow();
+  const minsNow = now.hour*60 + now.minute;
+  for(let offset=0; offset<=7; offset++){
+    const d = new Date(Date.UTC(now.year, now.month-1, now.day+offset));
+    const weekday = d.getUTCDay();
+    if(weekday===0) continue;
+    for(const [open] of hoursFor(c)){
+      if(offset===0 && open*60<=minsNow) continue;
+      const dayLabel = offset===0 ? "today" : offset===1 ? "tomorrow" : DAY_NAMES[weekday];
+      return { hour:open, offset, weekday, dayLabel,
+               display: dayLabel+" "+fmtClock(open) };
+    }
+  }
+  return { hour:9, offset:1, weekday:1, dayLabel:"tomorrow", display:"tomorrow 9:00 AM" };
+}
+
 /* ================= AI Crowd Forecast =================
-   Hourly expected-wait pattern (minutes) for 8 AM–8 PM, by centre type:
-   ration shops peak in the morning (8–11 AM) and again in the evening,
-   the Tehsil Office peaks midday (11 AM–2 PM), and the Maha e-Seva
-   Kendra peaks in the late morning. A deterministic seeded variation
-   (centre id + hour) makes values look realistic yet stable across
-   re-renders — no random flicker. */
+   Hourly expected-wait pattern (minutes) for 8 AM–8 PM, by centre type.
+   Only open hours get a crowd bar; closed hours are grey "Closed" bars.
+   A deterministic seeded variation (centre id + hour) keeps values
+   stable across re-renders — no random flicker. */
 const FORECAST_START = 8, FORECAST_END = 20; /* 8 AM – 8 PM, 13 hours */
 const FORECAST_PATTERNS = {
   /*            8a  9a 10a 11a 12p  1p  2p  3p  4p  5p  6p  7p  8p */
@@ -521,8 +593,7 @@ const FORECAST_PATTERNS = {
   eseva:  [14, 26, 40, 48, 42, 32, 24, 17, 12, 10, 14, 19, 15]
 };
 function forecastPattern(c){
-  if(c.id==="eseva") return FORECAST_PATTERNS.eseva;
-  return c.kind==="ration" ? FORECAST_PATTERNS.ration : FORECAST_PATTERNS.tehsil;
+  return FORECAST_PATTERNS[hoursKind(c)];
 }
 /* Stable pseudo-random in [0,1) from centre id + hour. */
 function seededUnit(centreId, hour){
@@ -535,14 +606,18 @@ function seededUnit(centreId, hour){
 function crowdLevel(wait){
   return wait<=15 ? ["low","Low"] : wait<=30 ? ["med","Medium"] : ["high","High"];
 }
-function forecastFor(c){
+function forecastFor(c, weekday){
   const pattern = forecastPattern(c);
   const rows = [];
   for(let hour=FORECAST_START; hour<=FORECAST_END; hour++){
+    if(!isOpenHour(c, weekday, hour)){
+      rows.push({hour, wait:null, cls:"closed", label:"Closed", closed:true});
+      continue;
+    }
     const base = pattern[hour-FORECAST_START];
     const wait = Math.max(3, Math.round(base * (0.88 + seededUnit(c.id,hour)*0.24)));
     const [cls,label] = crowdLevel(wait);
-    rows.push({hour, wait, cls, label});
+    rows.push({hour, wait, cls, label, closed:false});
   }
   return rows;
 }
@@ -555,54 +630,86 @@ function fmtHourShort(hour){
 }
 function renderForecast(){
   const c = centreById(selectedId);
-  const rows = forecastFor(c);
-  const nowHour = new Date().getHours();
-  const inRange = nowHour>=FORECAST_START && nowHour<=FORECAST_END;
-  /* Outside forecast hours, compare against the nearest forecast slot. */
-  const refHour = Math.min(FORECAST_END, Math.max(FORECAST_START, nowHour));
-  const current = rows.find(r=>r.hour===refHour);
-  const best = rows.reduce((a,b)=> b.wait<a.wait ? b : a, rows[0]);
-  const maxWait = Math.max.apply(null, rows.map(r=>r.wait));
+  const now = istNow();
+  const rows = forecastFor(c, now.weekday);
+  const openNow = isOpenNow(c, now);
+  const opening = openNow ? null : nextOpening(c, now);
+  const current = rows.find(r=>r.hour===now.hour) || null;
+
+  /* Best upcoming open slot: later today if any, else next open day. */
+  const upcoming = rows.filter(r=>!r.closed && r.hour>=now.hour);
+  let best, bestDayLabel = "today";
+  if(upcoming.length){
+    best = upcoming.reduce((a,b)=> b.wait<a.wait ? b : a, upcoming[0]);
+  } else {
+    const nextDay = nextOpening(c, now);
+    bestDayLabel = nextDay.dayLabel;
+    const nextRows = forecastFor(c, nextDay.weekday).filter(r=>!r.closed);
+    best = nextRows.reduce((a,b)=> b.wait<a.wait ? b : a, nextRows[0]);
+  }
+  const openRows = rows.filter(r=>!r.closed);
+  const maxWait = openRows.length ? Math.max.apply(null, openRows.map(r=>r.wait)) : 1;
 
   $("forecastCentre").textContent = "Crowd Forecast — " + c.name;
-  $("forecastSub").textContent = "Hourly crowd prediction for " + c.name + ", 8 AM – 8 PM. Tap another centre above to compare.";
-  $("forecastNow").innerHTML = inRange
-    ? `<span class="now-chip">🕐 Now (${fmtHourShort(nowHour)}): <b>${current.label} crowd</b> · Expected wait ~${current.wait} min</span>`
-    : `<span class="now-chip">🕐 Outside forecast hours (8 AM – 8 PM) — nearest slot ${fmtHourShort(refHour)}: <b>${current.label} crowd</b> · Expected wait ~${current.wait} min</span>`;
+  $("forecastSub").textContent = "Hourly crowd prediction for " + c.name +
+    " · Open " + hoursLabel(c) + ", Sunday closed. Tap another centre above to compare.";
+  $("forecastNow").innerHTML = openNow
+    ? `<span class="now-chip">🕐 Now (${fmtHourShort(now.hour)}): <b>${current.label} crowd</b> · Expected wait ~${current.wait} min</span>`
+    : `<span class="now-chip closed">🔒 <b>Centre Closed</b> — opens ${opening.display} · Hours: ${hoursLabel(c)}</span>`;
 
   $("forecastChart").innerHTML = rows.map(r=>{
-    const isNow = inRange && r.hour===nowHour;
-    const pct = Math.max(8, Math.round(r.wait/maxWait*100));
-    const tip = fmtHour(r.hour) + " – " + r.label + " crowd · Expected wait ~" + r.wait + " min";
-    return `<div class="fc-col ${isNow?'current':''}" title="${tip}">
+    const isNow = r.hour===now.hour;
+    const pct = r.closed ? 7 : Math.max(8, Math.round(r.wait/maxWait*100));
+    const tip = r.closed
+      ? fmtHour(r.hour) + " – Closed (" + hoursLabel(c) + ", Sunday closed)"
+      : fmtHour(r.hour) + " – " + r.label + " crowd · Expected wait ~" + r.wait + " min";
+    return `<div class="fc-col ${r.closed?'closed':''} ${isNow?'current':''}" title="${tip}">
       ${isNow?'<span class="fc-now-tag">Now</span>':''}
-      <div class="fc-wait">${r.wait}m</div>
+      <div class="fc-wait">${r.closed ? "Closed" : r.wait+"m"}</div>
       <div class="fc-track"><div class="fc-bar ${r.cls}" style="height:${pct}%"></div></div>
       <div class="fc-hour">${fmtHourShort(r.hour)}</div>
     </div>`;
   }).join("");
 
-  const saving = current.wait - best.wait;
-  let advice;
-  if(!inRange){
-    advice = "Plan your visit for the best time above to keep your waiting time low.";
-  } else if(saving>=10){
-    advice = "Crowd is high right now — visiting at the best time can save about " + saving + " minutes.";
-  } else if(saving<=5){
-    advice = "This is a good time to visit — crowd is low.";
+  const bestPrefix = bestDayLabel==="today" ? "" :
+    (bestDayLabel.charAt(0).toUpperCase()+bestDayLabel.slice(1)) + " · ";
+  let compare, advice;
+  if(!openNow){
+    compare = "The centre is <b>closed right now</b> and opens <b>" + opening.display +
+      "</b>. The quietest slot " + (bestDayLabel==="today" ? "later today" : bestDayLabel) +
+      " has an expected wait of <b>~" + best.wait + " min</b>.";
+    advice = "Book your token now and arrive at the best time — no need to stand in line when the centre opens.";
   } else {
-    advice = "Crowd is moderate right now — waiting until the best time can save about " + saving + " minutes.";
+    const saving = current.wait - best.wait;
+    compare = "Right now ("+fmtHourShort(now.hour)+") the expected wait is <b>~"+current.wait+
+      " min</b> ("+current.label+" crowd)" +
+      (saving>0 ? " — about <b>"+saving+" min more</b> than the best time." : " — the lowest of the day.");
+    advice = saving>=10
+      ? "Crowd is high right now — visiting at the best time can save about " + saving + " minutes."
+      : saving<=5
+        ? "This is a good time to visit — crowd is low."
+        : "Crowd is moderate right now — waiting until the best time can save about " + saving + " minutes.";
   }
   $("bestTimeCard").innerHTML = `
     <div class="best-lbl">★ Best time to visit</div>
-    <div class="best-time">${fmtHour(best.hour)} – ${fmtHour(best.hour+1)}</div>
+    <div class="best-time">${bestPrefix}${fmtHour(best.hour)} – ${fmtHour(best.hour+1)}</div>
     <div class="best-wait">Expected wait ~${best.wait} min · ${best.label} crowd</div>
-    <p class="best-compare">${inRange ? "Right now ("+fmtHourShort(nowHour)+")" : "Nearest slot ("+fmtHourShort(refHour)+")"}
-      the expected wait is <b>~${current.wait} min</b> (${current.label} crowd)
-     ${saving>0 ? " — about <b>"+saving+" min more</b> than the best time." : " — the lowest of the day."}</p>
+    <p class="best-compare">${compare}</p>
     <p class="best-advice">🤖 ${advice}</p>`;
 }
-function renderAll(){ renderStats(); renderCentres(); renderBoard(); renderQueueList(); renderTicket(); renderForecast(); }
+/* Booking card notice when the selected centre is closed right now.
+   Demo behaviour: booking stays allowed, token is for next opening. */
+function renderBookingNotice(){
+  const c = centreById($("fCentre").value || selectedId);
+  const box = $("closedNotice");
+  if(!c || isOpenNow(c)){ box.className = "closed-notice"; box.innerHTML = ""; return; }
+  const opening = nextOpening(c);
+  box.className = "closed-notice show";
+  box.innerHTML = "🔒 <b>" + c.name + " is closed now</b> (open " + hoursLabel(c) +
+    ", Sunday closed). You can still book — your token will be for the next opening, <b>" +
+    opening.display + "</b>.";
+}
+function renderAll(){ renderStats(); renderCentres(); renderBoard(); renderQueueList(); renderTicket(); renderForecast(); renderBookingNotice(); }
 
 /* ================= Actions ================= */
 function selectCentre(id){
@@ -621,10 +728,15 @@ function bookToken(){
   const service = $("fService").value;
   const token = c.prefix + "-" + (c.nextToken++);
   c.queue.push({token, name, service});
-  myTicket = {centreId:c.id, token, name, service};
+  const closedNow = !isOpenNow(c);
+  myTicket = {centreId:c.id, token, name, service,
+              bookedWhileClosed:closedNow,
+              nextOpeningDisplay:closedNow ? nextOpening(c).display : ""};
   selectedId = c.id;
   const ahead = c.queue.length - 1;
-  toast("🎫 Token "+token+" booked at "+c.name+" — predicted wait ~"+predictWaitMin(c,ahead)+" min");
+  toast(closedNow
+    ? "🎫 Token "+token+" booked — centre closed now, token is for next opening ("+myTicket.nextOpeningDisplay+")"
+    : "🎫 Token "+token+" booked at "+c.name+" — predicted wait ~"+predictWaitMin(c,ahead)+" min");
   log("<b>"+token+"</b> booked by "+esc(name)+" at "+c.name);
   renderAll();
   $("ticketBox").scrollIntoView({behavior:"smooth", block:"center"});

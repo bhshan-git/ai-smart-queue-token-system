@@ -509,6 +509,17 @@ select:focus {
   background: var(--red);
 }
 
+.forecast-bar.crowd-closed,
+.legend-dot.crowd-closed {
+  background: #5b6472;
+}
+
+.forecast-bar-wrap.is-closed .forecast-bar-value,
+.forecast-bar-wrap.is-closed .forecast-bar-label {
+  color: var(--muted);
+  font-size: 10px;
+}
+
 /* Current hour: outlined track + amber "Now" marker below the label */
 .forecast-bar-wrap.is-current .forecast-bar-track {
   border-color: var(--amber);

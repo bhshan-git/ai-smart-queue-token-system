@@ -17,9 +17,14 @@ especially helpful for elderly citizens.
 - Register / login as citizen or counter admin (JWT authentication).
 - Book a token from home: choose centre + service.
 - AI-predicted waiting time and expected turn time.
-- AI Crowd Forecast + Best Time to Visit: expected crowd for every hour
-  (8 AM – 8 PM) at the selected centre as a colour-coded chart, plus a
-  recommended quietest visiting window so citizens can plan around peak hours.
+- AI Crowd Forecast + Best Time to Visit: expected crowd for every open
+  hour at the selected centre as a colour-coded chart (closed hours shown
+  grey), plus a recommended quietest upcoming visiting window so citizens
+  can plan around peak hours.
+- Centre timings (IST, Monday–Saturday; Sunday closed): ration shops
+  9 AM–1 PM & 4–7 PM, Tehsil Office 10 AM–5 PM, Maha e-Seva Kendra
+  9 AM–6 PM. Outside these hours the forecast shows "Centre Closed" with
+  the next opening time instead of a queue.
 - My Tokens with live status: waiting → near turn → now serving → served.
 - Live Queue Board for all centres (projector-friendly).
 - Counter/Admin panel: call next token, mark served / no-show.
@@ -30,10 +35,11 @@ especially helpful for elderly citizens.
   minutes a citizen will wait and when their turn will come, from queue
   length, open counters, average service time, hour and day of week.
 - **Crowd forecast** — expected queue and crowd level (Low / Medium /
-  High) for every hour from 8 AM to 8 PM at a centre, from hour, day of
-  week, centre type and historical queue length.
-- **Best-time recommendation** — the quietest visiting window of the
-  day, with its expected wait compared to going right now.
+  High) for every open hour at a centre, from hour, day of week, centre
+  type and historical queue length; closed hours are marked Closed.
+- **Best-time recommendation** — the quietest upcoming visiting window
+  (later today, or the next open day when the centre is closed), with its
+  expected wait compared to going right now.
 
 > The ML models are currently trained on synthetic data generated from
 > realistic queue/crowd patterns (see [ml/README.md](ml/README.md));
@@ -109,7 +115,7 @@ Open `index.html` in any browser — a self-contained simulation with sample dat
 | POST | /api/auth/register | – | Register (citizen/admin) |
 | POST | /api/auth/login | – | Login, returns JWT |
 | GET | /api/centres | – | Centres, services, queue status |
-| GET | /api/centres/:id/forecast | – | AI crowd forecast (8 AM–8 PM) + best time to visit for a centre |
+| GET | /api/centres/:id/forecast | – | AI crowd forecast (8 AM–8 PM, closed hours marked) + centre hours, open/closed status, next opening and best time to visit |
 | POST | /api/tokens | citizen | Book a token |
 | GET | /api/tokens/my | citizen | My tokens with live status |
 | GET | /api/tokens/board | – | Live queue board data |

@@ -7,18 +7,24 @@
  *         services: [{ id, name, avgServiceMinutes }] }]
  *
  *   GET /api/centres/:id/forecast   (public, like the queue board)
- *   -> { centre: { id, name }, date,
- *        forecast: [{ hour, label, crowdLevel, expectedQueue,
- *                     predictedWaitMinutes }]   // 13 entries, 8 AM–8 PM
- *        bestTime: { hour, label, predictedWaitMinutes, windowLabel },
- *        currentHour: { ...forecast entry for now, clamped to 8..20 } }
+ *   -> { centre: { id, name }, date, hours, isOpenNow, nextOpening,
+ *        forecast: [{ hour, label, isOpen, crowdLevel, expectedQueue,
+ *                     predictedWaitMinutes }]   // 13 entries, 8 AM–8 PM;
+ *                     closed hours: crowdLevel "Closed", wait null
+ *        bestTime: { hour, label, predictedWaitMinutes, windowLabel,
+ *                    date, dayLabel },  // quietest upcoming open slot
+ *        currentHour: { ...forecast entry for the current IST hour,
+ *                       or null outside 8 AM–8 PM } }
+ *
+ * Centre timings (IST, Mon–Sat; Sunday closed): ration shops
+ * 9 AM–1 PM & 4–7 PM, Tehsil Office 10 AM–5 PM, e-Seva 9 AM–6 PM.
  *
  * Both routes sit under the global /api rate limiter in server.js.
  */
 const express = require('express');
 const db = require('../db');
 const { predictWaitMinutes } = require('../utils/predictWait');
-const { forecastCrowd, FIRST_HOUR, LAST_HOUR } = require('../utils/forecastCrowd');
+const { forecastCrowd } = require('../utils/forecastCrowd');
 
 const router = express.Router();
 
@@ -84,23 +90,19 @@ router.get('/:id/forecast', async (req, res, next) => {
     const centre = await db.getCentreById(centreId);
     if (!centre) return res.status(404).json({ error: 'Centre not found.' });
 
-    const now = new Date();
-    const { forecast, bestTime } = forecastCrowd(centre, now);
-    const clampedHour = Math.min(LAST_HOUR, Math.max(FIRST_HOUR, now.getHours()));
-    // Local calendar date (YYYY-MM-DD), not UTC, so early-morning IST
-    // requests still show today's date.
-    const date = [
-      now.getFullYear(),
-      String(now.getMonth() + 1).padStart(2, '0'),
-      String(now.getDate()).padStart(2, '0'),
-    ].join('-');
+    // forecastCrowd works in IST wall-clock time and reports centre
+    // hours, open/closed status and the next opening.
+    const result = forecastCrowd(centre, new Date());
 
     return res.json({
       centre: { id: centre.id, name: centre.name },
-      date,
-      forecast,
-      bestTime,
-      currentHour: forecast.find((entry) => entry.hour === clampedHour),
+      date: result.date,
+      hours: result.hours,
+      isOpenNow: result.isOpenNow,
+      nextOpening: result.nextOpening,
+      forecast: result.forecast,
+      bestTime: result.bestTime,
+      currentHour: result.currentHour,
     });
   } catch (err) {
     return next(err);
