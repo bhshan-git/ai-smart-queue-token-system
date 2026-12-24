@@ -140,6 +140,42 @@
   .log{margin-top:16px;color:var(--muted);font-size:13.5px;line-height:1.7;max-height:132px;overflow:hidden}
   .log b{color:var(--amber2)}
 
+  /* ---------- AI Crowd Forecast ---------- */
+  .forecast-grid{display:grid;grid-template-columns:1.9fr 1fr;gap:16px;align-items:stretch}
+  .forecast-now{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:4px 0 18px}
+  .forecast-now .now-chip{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;
+    background:rgba(245,158,11,.13);border:1px solid rgba(245,158,11,.5);font-size:14px;font-weight:700}
+  .forecast-now .now-chip b{color:var(--amber2)}
+  .forecast-chart{display:flex;align-items:flex-end;gap:6px;height:210px;padding:22px 2px 0}
+  .fc-col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative}
+  .fc-now-tag{position:absolute;top:-22px;left:50%;transform:translateX(-50%);background:var(--amber);color:#1a1205;
+    font-size:10px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;white-space:nowrap;z-index:2}
+  .fc-wait{font-size:11px;font-weight:800;color:var(--muted);margin-bottom:5px;white-space:nowrap}
+  .fc-col.current .fc-wait{color:var(--amber2)}
+  .fc-track{width:100%;max-width:44px;height:148px;display:flex;align-items:flex-end;background:rgba(255,255,255,.04);
+    border:1px solid var(--line);border-radius:8px 8px 4px 4px;overflow:hidden}
+  .fc-bar{width:100%;border-radius:7px 7px 0 0;transition:height .35s ease}
+  .fc-bar.low{background:linear-gradient(180deg,#6ee7b7,var(--green))}
+  .fc-bar.med{background:linear-gradient(180deg,var(--amber2),var(--amber))}
+  .fc-bar.high{background:linear-gradient(180deg,#fca5a5,var(--red))}
+  .fc-col.current .fc-track{outline:2.5px solid var(--amber2);outline-offset:2px;box-shadow:0 0 0 4px rgba(245,158,11,.16)}
+  .fc-hour{margin-top:8px;font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap}
+  .fc-col.current .fc-hour{color:var(--amber2)}
+  .forecast-legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);
+    color:var(--muted);font-size:13px;font-weight:600}
+  .forecast-legend span{display:inline-flex;align-items:center;gap:7px}
+  .legend-dot{width:11px;height:11px;border-radius:3px;display:inline-block}
+  .legend-dot.low{background:var(--green)} .legend-dot.med{background:var(--amber)} .legend-dot.high{background:var(--red)}
+  .best-card{display:flex;flex-direction:column;justify-content:center;border:1.5px solid rgba(52,211,153,.5);
+    background:radial-gradient(380px 200px at 50% -50px,rgba(52,211,153,.18),transparent 70%),linear-gradient(165deg,var(--card2),var(--card))}
+  .best-card .best-lbl{font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--green)}
+  .best-card .best-time{font-size:clamp(28px,4vw,38px);font-weight:900;line-height:1.15;margin:10px 0 6px}
+  .best-card .best-wait{color:var(--amber2);font-size:18px;font-weight:800}
+  .best-card .best-compare{color:var(--muted);font-size:14.5px;line-height:1.6;margin-top:14px}
+  .best-card .best-compare b{color:var(--text)}
+  .best-card .best-advice{margin-top:16px;padding:14px 16px;border-radius:12px;background:rgba(255,255,255,.045);
+    border:1px solid var(--line);font-size:15px;line-height:1.6}
+
   /* ---------- How it works / footer ---------- */
   .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
   .step{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
@@ -155,7 +191,7 @@
   .toast.show{transform:translate(-50%,0)}
 
   @media(max-width:860px){
-    .book-grid,.lower-grid{grid-template-columns:1fr}
+    .book-grid,.lower-grid,.forecast-grid{grid-template-columns:1fr}
     .stats{grid-template-columns:repeat(2,1fr)}
   }
   @media(max-width:480px){
@@ -163,6 +199,11 @@
     .t-grid{grid-template-columns:repeat(3,1fr);gap:7px}
     .admin-btns{grid-template-columns:1fr}
     .centre .serving{font-size:40px}
+    .forecast-chart{gap:3px;height:190px}
+    .fc-track{height:128px}
+    .fc-wait{font-size:9.5px}
+    .fc-hour{font-size:9.5px}
+    .fc-now-tag{font-size:9px;padding:2px 6px}
   }
 </style>
 </head>
@@ -222,6 +263,26 @@
         <thead><tr><th>Centre</th><th>Now Serving</th><th>Next Up</th><th>In Queue</th><th>Avg. Wait</th></tr></thead>
         <tbody id="boardBody"></tbody>
       </table>
+    </div>
+  </section>
+
+  <!-- AI Crowd Forecast -->
+  <section>
+    <div class="sec-head"><h2>AI Crowd Forecast</h2><p id="forecastSub">Hourly crowd prediction, 8 AM – 8 PM.</p></div>
+    <div class="forecast-grid">
+      <div class="panel">
+        <h3 id="forecastCentre">Crowd Forecast</h3>
+        <p class="hint">Predicted crowd and waiting time for every hour. Hover or tap a bar for details — red bars are peak hours.</p>
+        <div class="forecast-now" id="forecastNow"></div>
+        <div class="forecast-chart" id="forecastChart" role="img"
+             aria-label="Hourly crowd forecast chart from 8 AM to 8 PM"></div>
+        <div class="forecast-legend">
+          <span><i class="legend-dot low"></i> Low crowd</span>
+          <span><i class="legend-dot med"></i> Medium crowd</span>
+          <span><i class="legend-dot high"></i> High crowd (peak)</span>
+        </div>
+      </div>
+      <div class="panel best-card" id="bestTimeCard"></div>
     </div>
   </section>
 
@@ -445,7 +506,103 @@ function renderTicket(){
       (${c.avgService} min/person) and time-of-day crowd pattern.</p>
   </div>`;
 }
-function renderAll(){ renderStats(); renderCentres(); renderBoard(); renderQueueList(); renderTicket(); }
+/* ================= AI Crowd Forecast =================
+   Hourly expected-wait pattern (minutes) for 8 AM–8 PM, by centre type:
+   ration shops peak in the morning (8–11 AM) and again in the evening,
+   the Tehsil Office peaks midday (11 AM–2 PM), and the Maha e-Seva
+   Kendra peaks in the late morning. A deterministic seeded variation
+   (centre id + hour) makes values look realistic yet stable across
+   re-renders — no random flicker. */
+const FORECAST_START = 8, FORECAST_END = 20; /* 8 AM – 8 PM, 13 hours */
+const FORECAST_PATTERNS = {
+  /*            8a  9a 10a 11a 12p  1p  2p  3p  4p  5p  6p  7p  8p */
+  ration: [30, 44, 50, 40, 28, 20, 14,  9, 11, 15, 22, 34, 26],
+  tehsil: [12, 20, 32, 46, 52, 48, 36, 24, 16, 12, 15, 19, 16],
+  eseva:  [14, 26, 40, 48, 42, 32, 24, 17, 12, 10, 14, 19, 15]
+};
+function forecastPattern(c){
+  if(c.id==="eseva") return FORECAST_PATTERNS.eseva;
+  return c.kind==="ration" ? FORECAST_PATTERNS.ration : FORECAST_PATTERNS.tehsil;
+}
+/* Stable pseudo-random in [0,1) from centre id + hour. */
+function seededUnit(centreId, hour){
+  let h = 2166136261;
+  const s = centreId + ":" + hour;
+  for(let i=0;i<s.length;i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13;
+  return (h >>> 0) / 4294967296;
+}
+function crowdLevel(wait){
+  return wait<=15 ? ["low","Low"] : wait<=30 ? ["med","Medium"] : ["high","High"];
+}
+function forecastFor(c){
+  const pattern = forecastPattern(c);
+  const rows = [];
+  for(let hour=FORECAST_START; hour<=FORECAST_END; hour++){
+    const base = pattern[hour-FORECAST_START];
+    const wait = Math.max(3, Math.round(base * (0.88 + seededUnit(c.id,hour)*0.24)));
+    const [cls,label] = crowdLevel(wait);
+    rows.push({hour, wait, cls, label});
+  }
+  return rows;
+}
+function fmtHour(hour){
+  const ap = hour>=12 ? "PM" : "AM";
+  return (hour%12 || 12) + ":00 " + ap;
+}
+function fmtHourShort(hour){
+  return (hour%12 || 12) + (hour>=12 ? " PM" : " AM");
+}
+function renderForecast(){
+  const c = centreById(selectedId);
+  const rows = forecastFor(c);
+  const nowHour = new Date().getHours();
+  const inRange = nowHour>=FORECAST_START && nowHour<=FORECAST_END;
+  /* Outside forecast hours, compare against the nearest forecast slot. */
+  const refHour = Math.min(FORECAST_END, Math.max(FORECAST_START, nowHour));
+  const current = rows.find(r=>r.hour===refHour);
+  const best = rows.reduce((a,b)=> b.wait<a.wait ? b : a, rows[0]);
+  const maxWait = Math.max.apply(null, rows.map(r=>r.wait));
+
+  $("forecastCentre").textContent = "Crowd Forecast — " + c.name;
+  $("forecastSub").textContent = "Hourly crowd prediction for " + c.name + ", 8 AM – 8 PM. Tap another centre above to compare.";
+  $("forecastNow").innerHTML = inRange
+    ? `<span class="now-chip">🕐 Now (${fmtHourShort(nowHour)}): <b>${current.label} crowd</b> · Expected wait ~${current.wait} min</span>`
+    : `<span class="now-chip">🕐 Outside forecast hours (8 AM – 8 PM) — nearest slot ${fmtHourShort(refHour)}: <b>${current.label} crowd</b> · Expected wait ~${current.wait} min</span>`;
+
+  $("forecastChart").innerHTML = rows.map(r=>{
+    const isNow = inRange && r.hour===nowHour;
+    const pct = Math.max(8, Math.round(r.wait/maxWait*100));
+    const tip = fmtHour(r.hour) + " – " + r.label + " crowd · Expected wait ~" + r.wait + " min";
+    return `<div class="fc-col ${isNow?'current':''}" title="${tip}">
+      ${isNow?'<span class="fc-now-tag">Now</span>':''}
+      <div class="fc-wait">${r.wait}m</div>
+      <div class="fc-track"><div class="fc-bar ${r.cls}" style="height:${pct}%"></div></div>
+      <div class="fc-hour">${fmtHourShort(r.hour)}</div>
+    </div>`;
+  }).join("");
+
+  const saving = current.wait - best.wait;
+  let advice;
+  if(!inRange){
+    advice = "Plan your visit for the best time above to keep your waiting time low.";
+  } else if(saving>=10){
+    advice = "Crowd is high right now — visiting at the best time can save about " + saving + " minutes.";
+  } else if(saving<=5){
+    advice = "This is a good time to visit — crowd is low.";
+  } else {
+    advice = "Crowd is moderate right now — waiting until the best time can save about " + saving + " minutes.";
+  }
+  $("bestTimeCard").innerHTML = `
+    <div class="best-lbl">★ Best time to visit</div>
+    <div class="best-time">${fmtHour(best.hour)} – ${fmtHour(best.hour+1)}</div>
+    <div class="best-wait">Expected wait ~${best.wait} min · ${best.label} crowd</div>
+    <p class="best-compare">${inRange ? "Right now ("+fmtHourShort(nowHour)+")" : "Nearest slot ("+fmtHourShort(refHour)+")"}
+      the expected wait is <b>~${current.wait} min</b> (${current.label} crowd)
+     ${saving>0 ? " — about <b>"+saving+" min more</b> than the best time." : " — the lowest of the day."}</p>
+    <p class="best-advice">🤖 ${advice}</p>`;
+}
+function renderAll(){ renderStats(); renderCentres(); renderBoard(); renderQueueList(); renderTicket(); renderForecast(); }
 
 /* ================= Actions ================= */
 function selectCentre(id){

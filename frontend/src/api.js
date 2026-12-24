@@ -76,6 +76,17 @@ export function getCentres() {
   return request('/centres');
 }
 
+// GET /centres/:id/forecast (public, no auth) ->
+// { centre: { id, name }, date,
+//   forecast: [{ hour, label, crowdLevel, expectedQueue,
+//                predictedWaitMinutes }],   // 13 entries, hours 8..20
+//   bestTime: { hour, label, predictedWaitMinutes, windowLabel },
+//   currentHour: { hour, label, crowdLevel, expectedQueue,
+//                  predictedWaitMinutes } }
+export function getCentreForecast(centreId) {
+  return request(`/centres/${encodeURIComponent(centreId)}/forecast`);
+}
+
 // ---------- Tokens (citizen) ----------
 
 // POST /tokens { centreId, serviceId } -> token object

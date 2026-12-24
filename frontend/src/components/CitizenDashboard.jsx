@@ -3,9 +3,12 @@
 //  1. Choose a centre + service (fetched from GET /centres) and book a token
 //  2. "My Tokens" list with live status, tokens ahead, AI predicted
 //     waiting time and expected turn time. Auto-refreshes every 10 seconds.
+//  3. "AI Crowd Forecast" for the selected centre (GET /centres/:id/forecast):
+//     expected crowd per hour (8 AM - 8 PM) + best time to visit. This is
+//     extra information only - if it fails to load, booking still works.
 
 import { useCallback, useEffect, useState } from 'react';
-import { bookToken, getCentres, getMyTokens } from '../api';
+import { bookToken, getCentreForecast, getCentres, getMyTokens } from '../api';
 import { formatDateTime, formatTime, formatWait, statusClass, statusLabel } from '../utils';
 
 export default function CitizenDashboard() {
@@ -18,6 +21,11 @@ export default function CitizenDashboard() {
   const [loading, setLoading] = useState(true);
   const [booking, setBooking] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
+  // Crowd forecast has its own loading/error state so a forecast problem
+  // never blocks or hides the booking form above it.
+  const [forecast, setForecast] = useState(null);
+  const [forecastLoading, setForecastLoading] = useState(false);
+  const [forecastError, setForecastError] = useState('');
 
   // Selected centre object (to show its services in the second dropdown)
   const selectedCentre = centres.find((c) => String(c.id) === String(centreId));
@@ -68,6 +76,40 @@ export default function CitizenDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [centreId, centres]);
 
+  // Fetch the AI crowd forecast whenever the selected centre changes.
+  useEffect(() => {
+    if (!centreId) {
+      setForecast(null);
+      setForecastError('');
+      setForecastLoading(false);
+      return undefined;
+    }
+
+    let cancelled = false; // ignore a slow response for an old centre
+    setForecastLoading(true);
+    setForecastError('');
+
+    getCentreForecast(centreId)
+      .then((data) => {
+        if (!cancelled) setForecast(data);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setForecast(null);
+          setForecastError(
+            err.message || 'Crowd forecast is not available right now.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setForecastLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [centreId]);
+
   async function handleBook(e) {
     e.preventDefault();
     setError('');
@@ -103,6 +145,30 @@ export default function CitizenDashboard() {
       </div>
     );
   }
+
+  // ---- Derived values for the AI Crowd Forecast chart ----
+  const forecastEntries = Array.isArray(forecast?.forecast)
+    ? forecast.forecast
+    : [];
+  const bestTime = forecast?.bestTime || null;
+  const currentHour = forecast?.currentHour || null;
+  // Tallest bar = biggest expected queue (fall back to 1 to avoid /0).
+  const maxExpectedQueue = Math.max(
+    1,
+    ...forecastEntries.map((entry) => Number(entry.expectedQueue) || 0),
+  );
+  const waitSaved =
+    bestTime && currentHour
+      ? Math.round(
+          (Number(currentHour.predictedWaitMinutes) || 0) -
+            (Number(bestTime.predictedWaitMinutes) || 0),
+        )
+      : 0;
+  const forecastAdvice = !bestTime
+    ? ''
+    : waitSaved > 0
+      ? `Visiting around ${bestTime.windowLabel || bestTime.label} could save you about ${formatWait(waitSaved)} compared to going now.`
+      : 'Now is already one of the quietest times today, so it is a good time to visit.';
 
   return (
     <div>
@@ -260,6 +326,134 @@ export default function CitizenDashboard() {
             ))}
           </div>
         </div>
+      </div>
+
+      {/* ---- AI Crowd Forecast for the selected centre ---- */}
+      <div className="card forecast-card">
+        <h3>AI Crowd Forecast</h3>
+        <p className="muted small" style={{ marginTop: 0 }}>
+          Expected crowd at{' '}
+          <strong>
+            {forecast?.centre?.name || selectedCentre?.name || 'the selected centre'}
+          </strong>{' '}
+          today, hour by hour (8 AM – 8 PM). Plan your visit for a quieter
+          time and wait less.
+        </p>
+
+        {forecastLoading && (
+          <p className="muted">Loading crowd forecast...</p>
+        )}
+
+        {!forecastLoading && forecastError && (
+          <div className="alert alert-info" style={{ marginBottom: 0 }}>
+            Crowd forecast could not be loaded ({forecastError}) You can
+            still book a token above.
+          </div>
+        )}
+
+        {!forecastLoading && !forecastError && forecastEntries.length === 0 && (
+          <p className="muted" style={{ marginBottom: 0 }}>
+            No forecast is available for this centre right now.
+          </p>
+        )}
+
+        {!forecastLoading && forecastEntries.length > 0 && (
+          <div className="forecast-layout">
+            <div>
+              <div className="forecast-chart-scroll">
+                <div
+                  className="forecast-chart"
+                  role="img"
+                  aria-label={`Expected crowd by hour at ${
+                    forecast?.centre?.name || selectedCentre?.name || 'selected centre'
+                  }. Best time to visit: ${
+                    bestTime?.windowLabel || bestTime?.label || 'not available'
+                  }.`}
+                >
+                  {forecastEntries.map((entry) => {
+                    const isCurrentHour =
+                      currentHour && Number(entry.hour) === Number(currentHour.hour);
+                    const crowdClass = `crowd-${String(entry.crowdLevel || '')
+                      .toLowerCase()
+                      .replace(/\s+/g, '-')}`;
+                    const barHeight = Math.max(
+                      8,
+                      Math.round(
+                        ((Number(entry.expectedQueue) || 0) / maxExpectedQueue) *
+                          100,
+                      ),
+                    );
+                    return (
+                      <div
+                        className={`forecast-bar-wrap${isCurrentHour ? ' is-current' : ''}`}
+                        key={entry.hour}
+                        title={`${entry.label}: ${entry.crowdLevel} crowd, expected queue ${entry.expectedQueue ?? '-'}, predicted wait ${formatWait(entry.predictedWaitMinutes)}`}
+                      >
+                        <div className="forecast-bar-value">
+                          {entry.expectedQueue ?? '-'}
+                        </div>
+                        <div className="forecast-bar-track">
+                          <div
+                            className={`forecast-bar ${crowdClass}`}
+                            style={{ height: `${barHeight}%` }}
+                          />
+                        </div>
+                        <div className="forecast-bar-label">{entry.label}</div>
+                        <div className="forecast-now-label">
+                          {isCurrentHour ? 'Now' : ' '}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="forecast-legend">
+                <span>
+                  <span className="legend-dot crowd-low" /> Low
+                </span>
+                <span>
+                  <span className="legend-dot crowd-medium" /> Medium
+                </span>
+                <span>
+                  <span className="legend-dot crowd-high" /> High (peak)
+                </span>
+                <span className="muted">Number on each bar = expected queue</span>
+              </div>
+            </div>
+
+            {/* ---- Best time to visit ---- */}
+            {bestTime && (
+              <div className="best-time-card">
+                <div className="muted small">Best time to visit</div>
+                <div className="best-time-window">
+                  {bestTime.windowLabel || bestTime.label}
+                </div>
+                <div className="stat-row" style={{ marginTop: 10 }}>
+                  <div className="stat">
+                    <div className="stat-value">
+                      {formatWait(bestTime.predictedWaitMinutes)}
+                    </div>
+                    <div className="stat-label">Expected wait then</div>
+                  </div>
+                  {currentHour && (
+                    <div className="stat">
+                      <div className="stat-value">
+                        {formatWait(currentHour.predictedWaitMinutes)}
+                      </div>
+                      <div className="stat-label">
+                        Expected wait now ({currentHour.label})
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <p className="small" style={{ marginBottom: 0 }}>
+                  {forecastAdvice}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

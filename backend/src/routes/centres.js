@@ -5,12 +5,29 @@
  *   -> [{ id, name, type, address, counters, nowServing,
  *         queueLength, avgWaitMinutes,
  *         services: [{ id, name, avgServiceMinutes }] }]
+ *
+ *   GET /api/centres/:id/forecast   (public, like the queue board)
+ *   -> { centre: { id, name }, date,
+ *        forecast: [{ hour, label, crowdLevel, expectedQueue,
+ *                     predictedWaitMinutes }]   // 13 entries, 8 AM–8 PM
+ *        bestTime: { hour, label, predictedWaitMinutes, windowLabel },
+ *        currentHour: { ...forecast entry for now, clamped to 8..20 } }
+ *
+ * Both routes sit under the global /api rate limiter in server.js.
  */
 const express = require('express');
 const db = require('../db');
 const { predictWaitMinutes } = require('../utils/predictWait');
+const { forecastCrowd, FIRST_HOUR, LAST_HOUR } = require('../utils/forecastCrowd');
 
 const router = express.Router();
+
+// IDs must be positive integers; anything else is a bad request, never
+// passed through to the database layer. (Same helper as routes/tokens.js.)
+function parsePositiveInt(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
 
 router.get('/', async (req, res, next) => {
   try {
@@ -49,6 +66,42 @@ router.get('/', async (req, res, next) => {
     });
 
     return res.json(result);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Today's crowd forecast, 8 AM–8 PM: GET /api/centres/:id/forecast
+// Public (no auth), like the queue board, so citizens can pick a
+// quiet time before booking. Covered by the global /api rate limit.
+router.get('/:id/forecast', async (req, res, next) => {
+  try {
+    const centreId = parsePositiveInt(req.params.id);
+    if (!centreId) {
+      return res.status(400).json({ error: 'Centre id must be a positive integer.' });
+    }
+
+    const centre = await db.getCentreById(centreId);
+    if (!centre) return res.status(404).json({ error: 'Centre not found.' });
+
+    const now = new Date();
+    const { forecast, bestTime } = forecastCrowd(centre, now);
+    const clampedHour = Math.min(LAST_HOUR, Math.max(FIRST_HOUR, now.getHours()));
+    // Local calendar date (YYYY-MM-DD), not UTC, so early-morning IST
+    // requests still show today's date.
+    const date = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0'),
+    ].join('-');
+
+    return res.json({
+      centre: { id: centre.id, name: centre.name },
+      date,
+      forecast,
+      bestTime,
+      currentHour: forecast.find((entry) => entry.hour === clampedHour),
+    });
   } catch (err) {
     return next(err);
   }

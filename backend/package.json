@@ -22,7 +22,7 @@
   "scripts": {
     "dev": "node src/server.js",
     "start": "node src/server.js",
-    "test": "node --test tests/security.test.js"
+    "test": "node --test tests/security.test.js tests/forecast.test.js"
   },
   "version": "1.0.0"
 }

@@ -433,7 +433,147 @@ select:focus {
   line-height: 1.7;
 }
 
+/* ---------- AI Crowd Forecast ---------- */
+
+.forecast-card {
+  margin-top: 16px;
+}
+
+.forecast-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+/* Let the 13 hourly bars scroll sideways on narrow screens
+   instead of squeezing the labels together. */
+.forecast-chart-scroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.forecast-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 560px;
+}
+
+.forecast-bar-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 36px;
+}
+
+.forecast-bar-value {
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.forecast-bar-track {
+  width: 100%;
+  max-width: 38px;
+  height: 160px;
+  display: flex;
+  align-items: flex-end;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 8px 8px 4px 4px;
+  overflow: hidden;
+}
+
+.forecast-bar {
+  width: 100%;
+  min-height: 6px;
+  border-radius: 6px 6px 0 0;
+  background: var(--blue); /* fallback for an unknown crowd level */
+  transition: height 0.3s ease;
+}
+
+.forecast-bar.crowd-low,
+.legend-dot.crowd-low {
+  background: var(--green);
+}
+
+.forecast-bar.crowd-medium,
+.legend-dot.crowd-medium {
+  background: var(--amber);
+}
+
+.forecast-bar.crowd-high,
+.legend-dot.crowd-high {
+  background: var(--red);
+}
+
+/* Current hour: outlined track + amber "Now" marker below the label */
+.forecast-bar-wrap.is-current .forecast-bar-track {
+  border-color: var(--amber);
+  box-shadow: 0 0 0 2px rgba(245, 166, 35, 0.45);
+}
+
+.forecast-bar-wrap.is-current .forecast-bar-label {
+  color: var(--text);
+  font-weight: 800;
+}
+
+.forecast-bar-label {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 6px;
+  white-space: nowrap;
+}
+
+.forecast-now-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--amber);
+  min-height: 14px;
+}
+
+.forecast-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+
+.best-time-card {
+  background: var(--bg-soft);
+  border: 1px solid rgba(34, 197, 94, 0.5);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+
+.best-time-window {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--green);
+  line-height: 1.15;
+  margin-top: 4px;
+}
+
 /* ---------- Responsive ---------- */
+
+@media (max-width: 860px) {
+  .forecast-layout {
+    grid-template-columns: 1fr;
+  }
+}
 
 @media (max-width: 640px) {
   .token-number {

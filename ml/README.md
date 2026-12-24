@@ -1,4 +1,4 @@
-# ML Module — Waiting Time Prediction
+# ML Module — Waiting Time Prediction & AI Crowd Forecast
 
 Part of **AI Smart Queue and Token System for Ration Shops and Government Offices**
 by Bhushan Mahavir Niprul, Third-Year B.Tech AI & DS, Yashoda Technical Campus, Satara.
@@ -108,11 +108,102 @@ So the ML module is the "brain" for waiting-time prediction, the backend's
 `predictWait` is the bridge, and the formula fallback keeps the system
 working even if the model file is missing.
 
+## AI Crowd Forecast & Best Time to Visit (`forecast.py`)
+
+Waiting-time prediction answers *"if I book now, how long will I wait?"*
+The crowd forecast answers the earlier question: **"when should I go so
+the queue is smallest?"** For the selected centre it predicts the
+expected crowd for every hour from **8 AM to 8 PM** and recommends the
+**best time to visit** (the quietest hour). The frontend shows this as
+an hourly bar chart (green = Low, amber = Medium, red = High/peak,
+current hour highlighted) with a "Best time to visit" card, using the
+backend endpoint `GET /api/centres/:id/forecast`.
+
+### Features and target
+
+| Name | Type | Meaning |
+|---|---|---|
+| `hour` | input | Hour of day, 8–20 (8 AM – 8 PM) |
+| `day_of_week` | input | 0 = Monday … 6 = Sunday (Monday busiest, Sunday quietest) |
+| `centre_type` | input | 0 = ration shop, 1 = government office, 2 = other centre |
+| `historical_queue_length` | input | Typical queue length seen at this centre around this hour on past days |
+| `expected_queue` | **target** | Expected number of people in the queue at that hour |
+| `crowd_level` | derived | `Low` if expected queue < 10, `Medium` if 10–24, `High` if 25 or more |
+
+### Training data (synthetic, for now)
+
+> **Honest note:** we do not yet have real hourly crowd data from a
+> ration shop or government office. `forecast.py` generates **5,000
+> synthetic samples** from an assumed daily crowd pattern — quiet at
+> 8 AM, morning peak 10 AM–12 PM, lunch dip around 1–2 PM, second peak
+> 3–5 PM, quiet again by 8 PM — adjusted for day of week (Monday ×1.20,
+> Sunday ×0.35, etc.) and centre type (ration shop ×1.15), mixed with
+> the historical queue length, plus random noise. These numbers are
+> assumptions for the demo/project, **not measurements from any real
+> centre**. When the backend has collected real token data (tokens
+> issued per hour, per centre), the same code can be retrained on that
+> real data — only the data-loading step changes.
+
+### Model
+
+- **Algorithm:** `RandomForestRegressor` (scikit-learn), 200 trees — the
+  same choice as the waiting-time model, for the same reasons.
+- **Evaluation:** 80/20 train–test split, **MAE** (in people) and **R²
+  score**, plus feature importance. On synthetic data a good score only
+  proves the model learned our assumed crowd pattern.
+- **Saved model:** `forecast_model.pkl` (created by
+  `python forecast.py --train`, loaded by the predict functions).
+- **Fallback:** if `forecast_model.pkl` is not present, prediction uses
+  the formula `0.55 × historical_queue + 0.45 × typical pattern for
+  that hour/day/centre`, so the forecast still works — same fallback
+  idea as `predict.py`.
+
+### How to train and predict
+
+```bash
+cd ml
+pip install -r requirements.txt
+python forecast.py --train        # trains + saves forecast_model.pkl
+
+# Full-day forecast (8 AM - 8 PM) + best time to visit:
+python forecast.py --centre-type ration_shop --day 0 --historical-queue 18
+# --day is optional (default: today); --historical-queue is optional too
+
+# Single hour:
+python forecast.py --centre-type government_office --hour 11 --historical-queue 25
+```
+
+Example output (formula fallback, before training):
+
+```
+Centre type        : ration_shop
+Day                : 0 (0=Mon ... 6=Sun)
+Prediction source  : Formula fallback (forecast_model.pkl not found - run forecast.py --train first)
+
+Hour     Expected queue   Crowd level
+----------------------------------------
+8 AM     7                Low
+9 AM     17               Medium
+10 AM    31               High
+...
+8 PM     6                Low
+
+Best time to visit : 8:00–9:00 PM (expected queue 6 people, Low crowd)
+```
+
+In Python code, `predict_crowd(hour, day_of_week, centre_type,
+historical_queue_length)` predicts one hour and
+`forecast_day(day_of_week, centre_type, historical_queue_length)`
+returns all 13 hourly entries plus the `best_time` recommendation —
+the same shape the backend forecast endpoint serves to the frontend.
+
 ## Files
 
 | File | Purpose |
 |---|---|
 | `train_model.py` | Generate synthetic data, train + evaluate model, save `model.pkl` |
 | `predict.py` | CLI to predict waiting time for given queue conditions |
+| `forecast.py` | AI crowd forecast: train (`--train`), hourly 8 AM–8 PM forecast + best time to visit, formula fallback |
 | `requirements.txt` | Python packages needed (`scikit-learn`, `pandas`, `numpy`) |
-| `model.pkl` | Trained model (generated by `train_model.py`, not written by hand) |
+| `model.pkl` | Trained waiting-time model (generated by `train_model.py`, not written by hand) |
+| `forecast_model.pkl` | Trained crowd-forecast model (generated by `forecast.py --train`, not written by hand) |
